@@ -275,7 +275,7 @@ function pagesApiEndpoint(file: ParsedFile, route: string): Endpoint | null {
     const decl = stmt.declaration;
     let node: Node = decl;
     if (decl.type === 'Identifier') node = bindings.get(decl.name) ?? decl;
-    return { label: `API route ${route}`, node, reportNode: stmt };
+    return { label: route, node, reportNode: stmt };
   }
   return null;
 }
@@ -370,7 +370,7 @@ export const middlewareOnlyAuth: Rule = {
         if (!file) continue;
         const endpoint = pagesApiEndpoint(file, route);
         if (endpoint && !endpointChecksAuth(ctx, rel, file, endpoint.node)) {
-          report(rel, endpoint, `\`${endpoint.label}\``);
+          report(rel, endpoint, `API route \`${endpoint.label}\``);
         }
       }
     }
