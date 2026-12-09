@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability in nextaudit
+    url: https://github.com/Itishanan/nextaudit/security/advisories/new
+    about: Please report vulnerabilities privately, not in public issues.
+  - name: Question or idea
+    url: https://github.com/Itishanan/nextaudit/discussions
+    about: Ask questions and share ideas in Discussions.

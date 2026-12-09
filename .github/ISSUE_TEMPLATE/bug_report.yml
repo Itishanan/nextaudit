@@ -1,0 +1,55 @@
+name: Bug report
+description: A crash, a false positive, a false negative or wrong output.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! **Do not paste real secrets or proprietary code.** Reduce the problem
+        to a minimal, sanitized snippet. Security issues in nextaudit itself go to
+        [private vulnerability reporting](https://github.com/Itishanan/nextaudit/security/advisories/new).
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of problem
+      options:
+        - False positive (reported, but the code is fine)
+        - False negative (vulnerable code not reported)
+        - Crash or error
+        - Wrong output format (JSON / SARIF / terminal)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: rule
+    attributes:
+      label: Rule id
+      placeholder: NA001
+  - type: textarea
+    id: snippet
+    attributes:
+      label: Minimal code to reproduce
+      description: File path(s) relative to the project root and their contents.
+      render: tsx
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What nextaudit reported
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: 'nextaudit 0.1.0, next 15.5.29, node 22.12.0, macOS'
+    validations:
+      required: true

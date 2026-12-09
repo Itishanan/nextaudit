@@ -1,0 +1,39 @@
+name: Rule request
+description: Propose a new check for nextaudit.
+labels: [rule-request]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What security problem should be detected?
+      description: Link real-world incidents, advisories, docs or write-ups if you can.
+    validations:
+      required: true
+  - type: textarea
+    id: vulnerable
+    attributes:
+      label: Vulnerable example
+      render: tsx
+    validations:
+      required: true
+  - type: textarea
+    id: safe
+    attributes:
+      label: Safe example(s) that must NOT be reported
+      description: False-positive guards matter as much as detections.
+      render: tsx
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Suggested severity
+      options: [critical, high, medium, low]
+    validations:
+      required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Contribution
+      options:
+        - label: I'd like to implement this rule (see CONTRIBUTING.md → Adding a rule)
