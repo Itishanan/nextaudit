@@ -1,0 +1,6 @@
+dist
+coverage
+node_modules
+test/fixtures
+src/advisories.json
+package-lock.json

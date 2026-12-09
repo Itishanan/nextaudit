@@ -1,0 +1,80 @@
+{
+  "name": "nextaudit",
+  "version": "0.1.0",
+  "description": "Static security audit CLI for Next.js apps: unauthenticated server actions, leaked NEXT_PUBLIC_ secrets, middleware-only auth, missing security headers, unsafe HTML and vulnerable Next.js versions.",
+  "keywords": [
+    "nextjs",
+    "next.js",
+    "security",
+    "static-analysis",
+    "sast",
+    "sarif",
+    "server-actions",
+    "react-server-components",
+    "devsecops",
+    "cli"
+  ],
+  "homepage": "https://github.com/Itishanan/nextaudit#readme",
+  "bugs": {
+    "url": "https://github.com/Itishanan/nextaudit/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Itishanan/nextaudit.git"
+  },
+  "license": "MIT",
+  "author": "Abdul Hanan",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "nextaudit": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "docs/rules",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "advisories:update": "node scripts/update-advisories.mjs",
+    "prepublishOnly": "npm run lint && npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "@babel/parser": "^7.29.18",
+    "picomatch": "^4.0.7",
+    "semver": "^7.8.6"
+  },
+  "devDependencies": {
+    "@babel/types": "^7.29.18",
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^20.19.43",
+    "@types/picomatch": "^4.0.3",
+    "@types/semver": "^7.8.0",
+    "eslint": "^9.39.5",
+    "globals": "^16.5.0",
+    "prettier": "^3.10.2",
+    "tsup": "^8.5.1",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^4.1.12"
+  }
+}
