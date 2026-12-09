@@ -115,7 +115,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     let report: string;
     if (values.sarif) report = formatSarif(result, rules);
     else if (values.json) report = formatJson(result);
-    else report = formatPretty(result, { color: color && !values.output });
+    else report = formatPretty(result, { color: color && !values.output, rules });
 
     if (values.output) {
       writeFileSync(values.output, report);

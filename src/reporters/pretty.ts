@@ -3,6 +3,7 @@ import {
   SEVERITY_RANK,
   type AuditResult,
   type Finding,
+  type RuleMeta,
   type Severity,
 } from '../types.js';
 
@@ -37,7 +38,7 @@ export function createColors(enabled: boolean): Colors {
 }
 
 function severityLabel(severity: Severity, c: Colors): string {
-  const text = severity.toUpperCase().padEnd(8);
+  const text = severity.toUpperCase().padEnd(10);
   switch (severity) {
     case 'critical':
       return c.bold(c.magenta(text));
@@ -56,11 +57,18 @@ export function countBySeverity(findings: Finding[]): Record<Severity, number> {
   return counts;
 }
 
-/** Human-friendly terminal report, grouped by file. */
-export function formatPretty(result: AuditResult, options: { color: boolean }): string {
+/**
+ * Human-friendly terminal report, grouped by file, followed by one "how to fix" entry per triggered
+ * rule. Per-finding fixes are printed inline only when they differ from the rule's default.
+ */
+export function formatPretty(
+  result: AuditResult,
+  options: { color: boolean; rules?: RuleMeta[] },
+): string {
   const c = createColors(options.color);
   const out: string[] = [];
   const { findings } = result;
+  const ruleById = new Map((options.rules ?? []).map((r) => [r.id, r]));
 
   const byFile = new Map<string, Finding[]>();
   for (const f of findings) byFile.set(f.file, [...(byFile.get(f.file) ?? []), f]);
@@ -76,8 +84,22 @@ export function formatPretty(result: AuditResult, options: { color: boolean }): 
     for (const f of list) {
       const pos = c.dim(`${f.line}:${f.column}`.padEnd(8));
       out.push(`  ${pos}${severityLabel(f.severity, c)}${c.cyan(f.ruleId)}  ${f.message}`);
-      out.push(`  ${' '.repeat(16)}${c.green('fix')}  ${f.fix}`);
-      out.push(`  ${' '.repeat(16)}${c.dim(`docs ${f.docsUrl}`)}`);
+      const defaultFix = ruleById.get(f.ruleId)?.fix;
+      if (f.fix && f.fix !== defaultFix) out.push(`  ${' '.repeat(25)}${c.green('→')} ${f.fix}`);
+    }
+  }
+
+  const triggered = [...new Set(findings.map((f) => f.ruleId))].sort();
+  if (triggered.length > 0) {
+    out.push('', c.bold('How to fix'));
+    for (const id of triggered) {
+      const rule = ruleById.get(id);
+      const docs = findings.find((f) => f.ruleId === id)?.docsUrl ?? '';
+      out.push(
+        `  ${c.cyan(id)}  ${c.bold(rule?.name ?? '')}${rule ? c.dim(` · ${rule.title}`) : ''}`,
+      );
+      if (rule) out.push(`         ${rule.fix}`);
+      out.push(`         ${c.dim(docs)}`);
     }
   }
 
