@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint & typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+
+  test:
+    name: Test (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # vitest 4 requires Node 20+; Node 18 runtime support is verified by the `smoke` job.
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Check package contents
+        run: npm pack --dry-run
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist
+          retention-days: 7
+
+  smoke:
+    name: CLI smoke test (Node ${{ matrix.node }})
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [18, 20, 22, 24]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - name: Install runtime dependencies only
+        run: npm ci --omit=dev --ignore-scripts
+      - name: Vulnerable fixture fails with findings
+        run: |
+          set +e
+          node dist/cli.js test/fixtures/vulnerable-app --json > vulnerable.json
+          code=$?
+          set -e
+          test "$code" = 1 || { echo "expected exit 1, got $code"; exit 1; }
+          node -e "const r=require('./vulnerable.json'); const ids=[...new Set(r.findings.map(f=>f.ruleId))].sort().join(','); console.log(r.summary, ids); if (ids!=='NA001,NA002,NA003,NA004,NA005,NA006') process.exit(1)"
+      - name: Clean fixture passes
+        run: node dist/cli.js test/fixtures/clean-app
+      - name: SARIF output
+        run: |
+          node dist/cli.js test/fixtures/vulnerable-app --sarif -o nextaudit.sarif --fail-on none
+          node -e "const s=JSON.parse(require('fs').readFileSync('nextaudit.sarif','utf8')); if (s.version!=='2.1.0' || s.runs[0].results.length===0) process.exit(1)"
