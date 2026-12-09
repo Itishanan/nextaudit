@@ -13,6 +13,7 @@ describe('NA001 server-action-no-auth', () => {
       'app/actions.ts:14',
       'app/actions.ts:19',
       'app/admin/page.tsx:7',
+      'app/dashboard/billing/actions.ts:11',
     ]);
     expect(findings[0]?.message).toContain('`createPost`');
     expect(findings[0]?.message).toContain('prisma.post.create()');

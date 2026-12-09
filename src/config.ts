@@ -47,6 +47,8 @@ export const DEFAULT_AUTH_FUNCTIONS = [
   'getIronSession',
   'getTokens',
   'getToken',
+  'constructEvent', // Stripe webhook signature verification
+  'constructEventAsync',
   'verify*',
   'requireAuth*',
   'requireUser*',
