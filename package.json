@@ -49,6 +49,7 @@
   },
   "scripts": {
     "build": "tsup",
+    "prepare": "tsup",
     "dev": "tsup --watch",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
