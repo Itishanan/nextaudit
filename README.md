@@ -50,9 +50,14 @@ npx nextaudit --json > report.json  # machine-readable
 npx nextaudit --sarif -o nextaudit.sarif   # GitHub code scanning
 ```
 
-> **Note:** the npm package is publish-ready but not on the registry yet. Until it is, run it
-> straight from GitHub: `npx github:Itishanan/nextaudit` (same flags), or clone and
-> `npm ci && node dist/cli.js <path>`.
+> **Note:** the npm package is publish-ready but **not on the registry yet**, so `npx nextaudit`
+> will work once v0.1.0 is published. Until then, run it from source (same flags):
+>
+> ```bash
+> git clone --depth 1 --branch v0.1.0 https://github.com/Itishanan/nextaudit
+> cd nextaudit && npm ci            # `prepare` builds dist/
+> node dist/cli.js /path/to/your/next-app
+> ```
 
 | Option                 | Description                                                         |
 | ---------------------- | ------------------------------------------------------------------- |
@@ -168,14 +173,23 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: npx github:Itishanan/nextaudit --sarif -o nextaudit.sarif --fail-on none
+      # Until the npm release: install the tagged version from source, outside the workspace.
+      # After it is published, replace these two steps with `npx nextaudit@0.1.0 ...`.
+      - name: Install nextaudit
+        run: |
+          git clone --depth 1 --branch v0.1.0 https://github.com/Itishanan/nextaudit "$RUNNER_TEMP/nextaudit"
+          cd "$RUNNER_TEMP/nextaudit" && npm ci
+      - name: Scan
+        run: node "$RUNNER_TEMP/nextaudit/dist/cli.js" . --sarif -o nextaudit.sarif --fail-on none
       - uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: nextaudit.sarif
           category: nextaudit
       # Optional: also fail the build on high/critical findings
-      - run: npx github:Itishanan/nextaudit --fail-on high
+      - run: node "$RUNNER_TEMP/nextaudit/dist/cli.js" . --fail-on high
 ```
+
+A first-party `uses: Itishanan/nextaudit@v0` action is on the [roadmap](./ROADMAP.md).
 
 Findings then show up under **Security → Code scanning** and as PR annotations. SARIF results carry
 `security-severity` scores so GitHub buckets them as critical / high / medium / low, and file paths
