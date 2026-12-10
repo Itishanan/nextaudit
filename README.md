@@ -151,6 +151,7 @@ How to fix
 | [NA004](./docs/rules/NA004.md) | `missing-security-headers` | medium                              | Missing CSP, X-Frame-Options / `frame-ancestors`, HSTS, X-Content-Type-Options, Referrer-Policy (next.config, middleware, vercel.json)                    |
 | [NA005](./docs/rules/NA005.md) | `dangerous-html`           | high · medium for JSON-LD           | `dangerouslySetInnerHTML` with values not passed through DOMPurify / sanitize-html; `JSON.stringify` without `<` escaping                                 |
 | [NA006](./docs/rules/NA006.md) | `vulnerable-next-version`  | worst matching advisory             | Installed / locked / declared `next` version inside a reviewed GitHub Security Advisory range, with the minimum safe upgrade                              |
+| [NA007](./docs/rules/NA007.md) | `open-redirect`            | medium                              | `redirect()` / `permanentRedirect()` from `next/navigation` called with values from `searchParams`, route `params` or form data                           |
 
 Each rule page explains what is detected, why it matters, how to fix it, configuration,
 suppression and known limitations.

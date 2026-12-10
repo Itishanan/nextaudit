@@ -7,6 +7,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **NA007 open-redirect** — `redirect()` / `permanentRedirect()` called with values derived from
+  `searchParams`, route `params`, form data or request data (local taint through `const` bindings and
+  destructuring). Destinations pinned by a fixed `/path` or `https://host/` prefix are not reported.
+
 ## [0.1.0] - 2026-12-09
 
 First public release.
