@@ -42,7 +42,15 @@ describe('cli', () => {
   it('lists all rules', async () => {
     expect(await main(['--list-rules', '--no-color'])).toBe(0);
     for (const rule of rules) expect(stdout).toContain(rule.id);
-    expect(rules.map((r) => r.id)).toEqual(['NA001', 'NA002', 'NA003', 'NA004', 'NA005', 'NA006']);
+    expect(rules.map((r) => r.id)).toEqual([
+      'NA001',
+      'NA002',
+      'NA003',
+      'NA004',
+      'NA005',
+      'NA006',
+      'NA007',
+    ]);
   });
 
   it('exits 1 on the vulnerable fixture and prints a readable report', async () => {
@@ -50,7 +58,7 @@ describe('cli', () => {
     expect(stdout).toContain('app/actions.ts');
     expect(stdout).toContain('NA001');
     expect(stdout).toContain('How to fix');
-    expect(stdout).toMatch(/✖ 16 issues \(2 critical, 11 high, 3 medium\)/);
+    expect(stdout).toMatch(/✖ 17 issues \(2 critical, 11 high, 4 medium\)/);
     expect(stdout).not.toContain('\u001b[');
   });
 
@@ -73,7 +81,7 @@ describe('cli', () => {
     await main([VULNERABLE, '--json']);
     const report = JSON.parse(stdout);
     expect(report.tool).toBe('nextaudit');
-    expect(report.summary).toMatchObject({ total: 16, critical: 2, high: 11, medium: 3, low: 0 });
+    expect(report.summary).toMatchObject({ total: 17, critical: 2, high: 11, medium: 4, low: 0 });
     expect(report.findings[0]).toEqual(
       expect.objectContaining({
         ruleId: expect.stringMatching(/^NA00\d$/),
@@ -99,7 +107,7 @@ describe('cli', () => {
     expect(sarif.version).toBe('2.1.0');
     expect(run.tool.driver.name).toBe('nextaudit');
     expect(run.tool.driver.rules).toHaveLength(rules.length);
-    expect(run.results).toHaveLength(16);
+    expect(run.results).toHaveLength(17);
     for (const result of run.results) {
       expect(run.tool.driver.rules[result.ruleIndex].id).toBe(result.ruleId);
       expect(['error', 'warning', 'note']).toContain(result.level);
@@ -117,7 +125,7 @@ describe('cli', () => {
     const out = join(dir, 'report.sarif');
     expect(await main([VULNERABLE, '--sarif', '-o', out])).toBe(1);
     expect(JSON.parse(readFileSync(out, 'utf8')).version).toBe('2.1.0');
-    expect(stderr).toContain('16 finding(s) written to');
+    expect(stderr).toContain('17 finding(s) written to');
   });
 
   it('applies nextaudit.config.json from the project', async () => {

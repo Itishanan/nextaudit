@@ -89,7 +89,7 @@ jobs:
           code=$?
           set -e
           test "$code" = 1 || { echo "expected exit 1, got $code"; exit 1; }
-          node -e "const r=require('./vulnerable.json'); const ids=[...new Set(r.findings.map(f=>f.ruleId))].sort().join(','); console.log(r.summary, ids); if (ids!=='NA001,NA002,NA003,NA004,NA005,NA006') process.exit(1)"
+          node -e "const r=require('./vulnerable.json'); const ids=[...new Set(r.findings.map(f=>f.ruleId))].sort().join(','); console.log(r.summary, ids); if (ids!=='NA001,NA002,NA003,NA004,NA005,NA006,NA007') process.exit(1)"
       - name: Clean fixture passes
         run: node dist/cli.js test/fixtures/clean-app
       - name: SARIF output

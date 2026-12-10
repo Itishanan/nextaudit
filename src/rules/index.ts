@@ -5,6 +5,7 @@ import { middlewareOnlyAuth } from './na003-middleware-only-auth.js';
 import { missingSecurityHeaders } from './na004-missing-security-headers.js';
 import { dangerousHtml } from './na005-dangerous-html.js';
 import { vulnerableNextVersion } from './na006-vulnerable-next-version.js';
+import { openRedirect } from './na007-open-redirect.js';
 
 /** All built-in rules, in id order. */
 export const rules: Rule[] = [
@@ -14,4 +15,5 @@ export const rules: Rule[] = [
   missingSecurityHeaders,
   dangerousHtml,
   vulnerableNextVersion,
+  openRedirect,
 ];
