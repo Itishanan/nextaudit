@@ -18,7 +18,7 @@ and docs. Want to help? Pick an unchecked item, open an issue saying you're on i
 ## v0.2 — More rules
 
 - [x] NA007 open-redirect: `redirect()` / `permanentRedirect()` with values from `searchParams`, `params` or `formData`
-- [ ] NA007: cover `NextResponse.redirect()` / `Response.redirect()` in route handlers and middleware
+- [x] NA007: cover `NextResponse.redirect()` / `Response.redirect()` in route handlers and middleware
 - [ ] NA007: recognise allowlist / same-origin checks (`url.origin === …`, `startsWith('/')` without `//`) to avoid false positives
 - [ ] NA008 ssrf: `fetch(userInput)` in route handlers and server actions (request body, query, params)
 - [ ] NA008: track simple taint through local variables and template literals (`fetch(\`${base}/${id}\`)`is fine,`fetch(url)` is not)
