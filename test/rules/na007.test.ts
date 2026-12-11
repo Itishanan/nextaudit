@@ -135,4 +135,132 @@ describe('NA007 open-redirect', () => {
       ),
     ).toEqual([]);
   });
+
+  describe('NextResponse.redirect() / Response.redirect()', () => {
+    const NR = "import { NextResponse } from 'next/server';\n";
+    const route = (body: string, head = NR) =>
+      `${head}export async function GET(request: Request) {\n${body}\n}`;
+
+    it.each([
+      ['a query value', "return NextResponse.redirect(request.nextUrl.searchParams.get('to')!);"],
+      [
+        'new URL(value, base)',
+        "const to = request.nextUrl.searchParams.get('next')!;\nreturn NextResponse.redirect(new URL(to, request.url));",
+      ],
+      [
+        'new URL(value) from a parsed request url',
+        "const { searchParams } = new URL(request.url);\nreturn NextResponse.redirect(new URL(searchParams.get('to')!));",
+      ],
+      [
+        'a request body value',
+        'const body = await request.json();\nreturn NextResponse.redirect(body.url);',
+      ],
+      [
+        'a status argument',
+        "return NextResponse.redirect(request.nextUrl.searchParams.get('to')!, 307);",
+      ],
+    ])('flags %s', async (_label, body) => {
+      const findings = await findingsFor(RULE, { 'app/api/go/route.ts': route(body) });
+      expect(findings).toHaveLength(1);
+      expect(findings[0]?.message).toContain('NextResponse.redirect() redirects to a URL');
+    });
+
+    it('flags NextResponse.redirect() in middleware and aliased imports', async () => {
+      const findings = await findingsFor(RULE, {
+        'middleware.ts': `import { NextResponse as NR } from 'next/server';\nexport function middleware(req) {\n  const next = req.nextUrl.searchParams.get('next');\n  return NR.redirect(new URL(next, req.url));\n}`,
+      });
+      expect(findings.map((f) => f.line)).toEqual([4]);
+      expect(findings[0]?.message).toContain('NR.redirect()');
+    });
+
+    it('flags the global Response.redirect()', async () => {
+      const findings = await findingsFor(RULE, {
+        'app/api/go/route.ts': route(
+          "return Response.redirect(new URL(request.url).searchParams.get('to')!);",
+          '',
+        ),
+      });
+      expect(findings).toHaveLength(1);
+    });
+
+    it('flags route params', async () => {
+      const findings = await findingsFor(RULE, {
+        'app/go/[to]/route.ts': `${NR}export async function GET(_req, { params }) {\n  const { to } = await params;\n  return NextResponse.redirect(to);\n}`,
+      });
+      expect(findings).toHaveLength(1);
+    });
+
+    it.each([
+      [
+        'a fixed path against the request url',
+        "return NextResponse.redirect(new URL('/login', request.url));",
+      ],
+      [
+        'a path with a request suffix',
+        'return NextResponse.redirect(new URL(`/posts/${request.nextUrl.searchParams.get("id")}`, request.url));',
+      ],
+      [
+        'a cloned nextUrl',
+        "const url = request.nextUrl.clone();\nurl.pathname = '/login';\nreturn NextResponse.redirect(url);",
+      ],
+      ['the request url itself', 'return NextResponse.redirect(request.url);'],
+      [
+        'a trusted base',
+        "return NextResponse.redirect(`${process.env.SITE_URL}/x/${request.nextUrl.searchParams.get('id')}`);",
+      ],
+    ])('accepts %s', async (_label, body) => {
+      expect(await findingsFor(RULE, { 'app/api/go/route.ts': route(body) })).toEqual([]);
+    });
+
+    it('follows URL objects through locals and destructuring', async () => {
+      const files = {
+        'app/api/a/route.ts': route(
+          "const url = new URL(request.url);\nconst { searchParams: sp } = url;\nreturn NextResponse.redirect(new URL(sp.get('to')!, request.url));",
+        ),
+        'middleware.ts': `${NR}export function middleware(req) {\n  const { nextUrl } = req;\n  const { searchParams } = nextUrl;\n  return NextResponse.redirect(searchParams.get('to'));\n}`,
+        'app/api/b/route.ts': route(
+          "const { searchParams } = request.nextUrl;\nreturn NextResponse.redirect(searchParams.get('to')!);",
+        ),
+        'app/api/c/route.ts': route(
+          "return Response.redirect(request.nextUrl.searchParams.get('to')!);",
+        ),
+      };
+      const found = await findingsFor(RULE, files);
+      expect(found.map((f) => f.file).sort()).toEqual([
+        'app/api/a/route.ts',
+        'app/api/b/route.ts',
+        'app/api/c/route.ts',
+        'middleware.ts',
+      ]);
+    });
+
+    it('does not seed searchParams from a constant URL or a tainted base only', async () => {
+      const files = {
+        'app/api/a/route.ts': route(
+          "const { searchParams } = new URL('https://example.com/?x=/a');\nreturn NextResponse.redirect(new URL(searchParams.get('x')!, request.url));",
+        ),
+        'app/api/b/route.ts': route(
+          "return NextResponse.redirect(new URL('/a', request.nextUrl.searchParams.get('base')!));",
+        ),
+      };
+      expect(await findingsFor(RULE, files)).toEqual([]);
+    });
+
+    it('ignores a Response parameter that shadows the global', async () => {
+      const findings = await findingsFor(RULE, {
+        'lib/a.ts':
+          "export function f(Response, request) {\n  return Response.redirect(request.nextUrl.searchParams.get('t'));\n}",
+      });
+      expect(findings).toEqual([]);
+    });
+
+    it('ignores other redirect() methods and shadowed Response', async () => {
+      const findings = await findingsFor(RULE, {
+        'lib/a.ts': `export function f(res, req) {\n  return res.redirect(req.query.next);\n}`,
+        'lib/b.ts': `import { Response } from './response';\nexport function f(searchParams) {\n  return Response.redirect(searchParams.next);\n}`,
+        'lib/c.ts': `import { NextResponse } from './mine';\nexport function f({ searchParams }) {\n  return NextResponse.redirect(searchParams.next);\n}`,
+      });
+      expect(findings).toEqual([]);
+    });
+  });
 });

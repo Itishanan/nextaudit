@@ -105,8 +105,21 @@ function pinsDestination(prefix: string): boolean {
   return /^https?:\/\/[^/?#@\\]+\//i.test(prefix);
 }
 
+/** `req.url` / `request.url`. */
+function isRequestUrl(expr: Node): boolean {
+  const node = unwrap(expr);
+  return (
+    node.type === 'MemberExpression' &&
+    keyName(node.property, node.computed) === 'url' &&
+    unwrap(node.object).type === 'Identifier' &&
+    REQUEST_NAMES.has((unwrap(node.object) as t.Identifier).name)
+  );
+}
+
 class Taint {
   readonly names = new Set<string>();
+  /** Local names bound to a URL built from the incoming request. */
+  readonly urlNames = new Set<string>();
 
   constructor(file: ParsedFile) {
     walk(file.ast.program, (node) => {
@@ -132,6 +145,36 @@ class Taint {
           target = node.left;
           value = node.right;
         }
+        if (target?.type === 'ObjectPattern' && value) {
+          const source = unwrap(value);
+          if (source.type === 'Identifier' && REQUEST_NAMES.has(source.name)) {
+            // `const { nextUrl } = request`
+            for (const prop of target.properties) {
+              if (
+                prop.type === 'ObjectProperty' &&
+                keyName(prop.key, prop.computed) === 'nextUrl'
+              ) {
+                for (const name of boundNames(prop.value)) this.urlNames.add(name);
+              }
+            }
+          }
+        }
+        if (target?.type === 'Identifier' && value && this.isRequestUrlObject(value)) {
+          this.urlNames.add(target.name);
+        }
+        if (target?.type === 'ObjectPattern' && value && this.isRequestUrlObject(value)) {
+          // `const { searchParams } = new URL(request.url)` / `request.nextUrl`
+          for (const prop of target.properties) {
+            if (prop.type !== 'ObjectProperty') continue;
+            if (keyName(prop.key, prop.computed) !== 'searchParams') continue;
+            for (const name of boundNames(prop.value)) {
+              if (!this.names.has(name)) {
+                this.names.add(name);
+                changed = true;
+              }
+            }
+          }
+        }
         if (!target || !value || !this.isTainted(value)) return;
         for (const name of boundNames(target)) {
           if (!this.names.has(name)) {
@@ -141,6 +184,24 @@ class Taint {
         }
       });
     }
+  }
+
+  /** `new URL(request.url)`, `new URL(<request data>)`, `request.nextUrl` or a local bound to one. */
+  isRequestUrlObject(expr: Node): boolean {
+    const node = unwrap(expr);
+    if (node.type === 'Identifier') return this.urlNames.has(node.name);
+    if (node.type === 'NewExpression') {
+      const first = node.arguments[0];
+      return (
+        node.callee.type === 'Identifier' &&
+        node.callee.name === 'URL' &&
+        !!first &&
+        first.type !== 'SpreadElement' &&
+        first.type !== 'ArgumentPlaceholder' &&
+        (isRequestUrl(first) || this.isTainted(first))
+      );
+    }
+    return node.type === 'MemberExpression' && keyName(node.property, node.computed) === 'nextUrl';
   }
 
   /** Source text of the redirect target when it is derived from request data, else `null`. */
@@ -222,6 +283,15 @@ class Taint {
         if (start !== null ? pinsDestination(start) : !next(leftmost)) return false;
         return next(node.left) || next(node.right);
       }
+      case 'NewExpression': {
+        // `new URL(target, base)`: an absolute `target` wins over `base`, so only the first
+        // argument matters; `new URL('/x', req.url)` stays safe.
+        const callee = unwrap(node.callee);
+        const first = node.arguments[0];
+        if (callee.type !== 'Identifier' || callee.name !== 'URL' || !first) return false;
+        if (first.type === 'SpreadElement' || first.type === 'ArgumentPlaceholder') return false;
+        return next(first);
+      }
       case 'ConditionalExpression':
         return next(node.consequent) || next(node.alternate);
       case 'LogicalExpression':
@@ -248,13 +318,66 @@ function redirectImports(file: ParsedFile): Map<string, string> {
   return locals;
 }
 
+/** Local names bound to `NextResponse` from `next/server`. */
+function nextResponseImports(file: ParsedFile): Set<string> {
+  const locals = new Set<string>();
+  for (const stmt of file.ast.program.body) {
+    if (stmt.type !== 'ImportDeclaration' || stmt.source.value !== 'next/server') continue;
+    for (const spec of stmt.specifiers) {
+      if (spec.type !== 'ImportSpecifier') continue;
+      const imported =
+        spec.imported.type === 'Identifier' ? spec.imported.name : spec.imported.value;
+      if (imported === 'NextResponse') locals.add(spec.local.name);
+    }
+  }
+  return locals;
+}
+
+/** True when `Response` is the global (not imported or declared in this file). */
+function usesGlobalResponse(file: ParsedFile): boolean {
+  for (const stmt of file.ast.program.body) {
+    if (
+      stmt.type === 'ImportDeclaration' &&
+      stmt.specifiers.some((s) => s.local.name === 'Response')
+    ) {
+      return false;
+    }
+    if (
+      (stmt.type === 'ClassDeclaration' || stmt.type === 'FunctionDeclaration') &&
+      stmt.id?.name === 'Response'
+    ) {
+      return false;
+    }
+    if (
+      stmt.type === 'VariableDeclaration' &&
+      stmt.declarations.some((d) => d.id.type === 'Identifier' && d.id.name === 'Response')
+    ) {
+      return false;
+    }
+  }
+  // Also give up when a function parameter shadows it (`function f(Response) {}`).
+  let shadowed = false;
+  walk(file.ast.program, (node) => {
+    if (shadowed) return false;
+    if (
+      node.type === 'FunctionDeclaration' ||
+      node.type === 'FunctionExpression' ||
+      node.type === 'ArrowFunctionExpression'
+    ) {
+      shadowed = node.params.some((p) => boundNames(p).includes('Response'));
+    }
+    return undefined;
+  });
+  return !shadowed;
+}
+
 export const openRedirect: Rule = {
   id: 'NA007',
   name: 'open-redirect',
   title: 'Redirect to a user-controlled URL',
   severity: 'medium',
   description:
-    'Passing a value from searchParams, route params or form data to redirect() / permanentRedirect() lets an attacker craft a link on your domain that sends victims to a malicious site (phishing, OAuth token theft).',
+    'Passing a value from searchParams, route params, form data or the request to redirect(), permanentRedirect() or NextResponse.redirect() lets an attacker craft a link on your domain that sends victims to a malicious site (phishing, OAuth token theft).',
   fix: 'Only redirect to relative paths you control: accept the value only if it starts with a single `/` (not `//` or `/\\`), or map it through an allowlist of known destinations.',
   run(ctx) {
     const findings: RawFinding[] = [];
@@ -263,19 +386,32 @@ export const openRedirect: Rule = {
       if (
         !text ||
         !/\b(redirect|permanentRedirect)\b/.test(text) ||
-        !text.includes('next/navigation')
+        !/next\/(navigation|server)|\bResponse\b/.test(text)
       ) {
         continue;
       }
       const file = ctx.parse(rel);
       if (!file) continue;
       const locals = redirectImports(file);
-      if (locals.size === 0) continue;
+      const responses = nextResponseImports(file);
+      if (usesGlobalResponse(file)) responses.add('Response');
+      if (locals.size === 0 && responses.size === 0) continue;
       const taint = new Taint(file);
 
       walk(file.ast.program, (node) => {
-        if (!isCall(node) || node.callee.type !== 'Identifier') return;
-        const fn = locals.get(node.callee.name);
+        if (!isCall(node)) return;
+        const callee = unwrap(node.callee);
+        let fn: string | undefined;
+        if (callee.type === 'Identifier') {
+          fn = locals.get(callee.name);
+        } else if (
+          callee.type === 'MemberExpression' &&
+          callee.object.type === 'Identifier' &&
+          responses.has(callee.object.name) &&
+          keyName(callee.property, callee.computed) === 'redirect'
+        ) {
+          fn = `${callee.object.name}.redirect`;
+        }
         const arg = node.arguments[0];
         if (!fn || !arg || arg.type === 'SpreadElement' || arg.type === 'ArgumentPlaceholder') {
           return;
