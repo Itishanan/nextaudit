@@ -136,6 +136,166 @@ describe('NA007 open-redirect', () => {
     ).toEqual([]);
   });
 
+  describe('guards (allowlists and same-origin checks)', () => {
+    const GUARD_SAFE =
+      "next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\\\')";
+    const pre = 'const { next } = await searchParams;\n';
+
+    it.each([
+      ['a relative-path ternary', `${pre}redirect(${GUARD_SAFE} ? next : '/');`],
+      ['a derived const', `${pre}const target = ${GUARD_SAFE} ? next : '/';\nredirect(target);`],
+      ['an && guard', `${pre}${GUARD_SAFE} && redirect(next);`],
+      ['an if block', `${pre}if (${GUARD_SAFE}) {\n  redirect(next);\n}`],
+      [
+        'an early return on the negated check',
+        `${pre}if (!(${GUARD_SAFE})) return null;\nredirect(next);`,
+      ],
+      [
+        'an early return with several checks',
+        `${pre}if (!next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\\\')) {\n  throw new Error('bad');\n}\nredirect(next);`,
+      ],
+      [
+        'a reset to a safe value',
+        `let next = searchParams.next;\nif (!next.startsWith('/') || next.startsWith('//') || next.includes('\\\\')) next = '/';\nredirect(next);`,
+      ],
+      ['a regex check', `${pre}if (/^\\/(?![\\/\\\\])/.test(next)) redirect(next);`],
+      ['a regex character class', `${pre}if (/^\\/[^\\/\\\\]/.test(next)) redirect(next);`],
+      [
+        'an array allowlist',
+        `${pre}const ALLOWED = ['/a', '/b'];\nif (ALLOWED.includes(next)) redirect(next);`,
+      ],
+      ['an inline array allowlist', `${pre}if (['/a', '/b'].includes(next)) redirect(next);`],
+      ['a Set allowlist', `${pre}if (new Set(['/a']).has(next)) redirect(next);`],
+      ['an equality check', `${pre}if (next === '/dashboard') redirect(next);`],
+      ['a notFound() bailout', `${pre}if (next !== '/a') notFound();\nredirect(next);`],
+      [
+        'a pinned absolute prefix check',
+        `${pre}if (next.startsWith('https://example.com/')) redirect(next);`,
+      ],
+      [
+        'a same-origin URL check',
+        `${pre}const target = new URL(next, 'https://example.com');\nif (target.origin !== 'https://example.com') return null;\nredirect(target.toString());`,
+      ],
+      [
+        'a same-origin check against a trusted origin',
+        `${pre}const target = new URL(next, process.env.SITE_URL);\nif (target.origin === process.env.SITE_URL) redirect(target.href);`,
+      ],
+    ])('accepts %s', async (_label, body) => {
+      expect(await findingsFor(RULE, { 'app/page.tsx': page(body) })).toEqual([]);
+    });
+
+    it.each([
+      [
+        'only a leading-slash check (protocol-relative bypass)',
+        `${pre}if (next.startsWith('/')) redirect(next);`,
+      ],
+      [
+        'a slash check that misses a backslash',
+        `${pre}if (next.startsWith('/') && !next.startsWith('//')) redirect(next);`,
+      ],
+      [
+        'an || guard that is not exclusive',
+        `${pre}if (next.startsWith('/') || ok) redirect(next);`,
+      ],
+      [
+        'a guard on another variable',
+        `${pre}const other = '/a';\nif (other.startsWith('https://example.com/')) redirect(next);`,
+      ],
+      [
+        'a redirect outside the guarded branch',
+        `${pre}if (${GUARD_SAFE}) {\n  log();\n}\nredirect(next);`,
+      ],
+      ['the unsafe branch of a ternary', `${pre}redirect(${GUARD_SAFE} ? '/' : next);`],
+      [
+        'an early return that is not guarded by a negated check',
+        `${pre}if (next.startsWith('/')) return null;\nredirect(next);`,
+      ],
+      [
+        'a guard that does not exit',
+        `${pre}if (!next.startsWith('/') || next.startsWith('//') || next.includes('\\\\')) {\n  log(next);\n}\nredirect(next);`,
+      ],
+      [
+        'an allowlist that comes from the request',
+        `${pre}const allowed = searchParams.allowed;\nif (allowed.includes(next)) redirect(next);`,
+      ],
+      [
+        'a request value mixed with a guarded one',
+        `${pre}if (${GUARD_SAFE}) redirect(next + searchParams.more);`,
+      ],
+      [
+        'an origin check against another request value',
+        `${pre}const target = new URL(next, 'https://example.com');\nif (target.origin === searchParams.o) redirect(target.href);`,
+      ],
+      ['a regex that only checks the first slash', `${pre}if (/^\\//.test(next)) redirect(next);`],
+    ])('still flags %s', async (_label, body) => {
+      expect(await findingsFor(RULE, { 'app/page.tsx': page(body) })).toHaveLength(1);
+    });
+
+    it.each([
+      [
+        'a second request source next to a guarded value',
+        `const next = searchParams.next;\nredirect(${GUARD_SAFE} ? next : searchParams.other);`,
+      ],
+      [
+        'a request.query source mixed into a guarded value',
+        `const next = searchParams.next;\nif (!(${GUARD_SAFE})) return;\nredirect(request.query.b + next);`,
+      ],
+      [
+        'a guarded value that is reassigned afterwards',
+        `let next = searchParams.next;\nif (!(${GUARD_SAFE})) return;\nnext = searchParams.other;\nredirect(next);`,
+      ],
+      [
+        'a guarded value reassigned inside the guarded branch',
+        `let next = searchParams.next;\nif (${GUARD_SAFE}) {\n  next = searchParams.other;\n  redirect(next);\n}`,
+      ],
+      [
+        'a regex with an alternative that allows absolute URLs',
+        `const { next } = await searchParams;\nif (/^\\/[^\\/\\\\]|^https?:\\/\\//.test(next)) redirect(next);`,
+      ],
+      [
+        'a multiline regex',
+        `const { next } = await searchParams;\nif (/^\\/[^\\/\\\\]/m.test(next)) redirect(next);`,
+      ],
+      [
+        'a reset of one value that vouches for another',
+        `let a = searchParams.a;\nlet b = searchParams.b;\nconst A = ['/x'];\nif (!(A.includes(a) && A.includes(b))) a = '/';\nredirect(b);`,
+      ],
+      [
+        'an allowlist that is not a constant list',
+        `const { next } = await searchParams;\nconst seen = [next];\nif (seen.includes(next)) redirect(next);`,
+      ],
+      [
+        'an origin compared with a request header',
+        `const { next } = await searchParams;\nconst t = new URL(next, 'https://example.com');\nif (t.origin === request.headers.get('origin')) redirect(t.href);`,
+      ],
+    ])('still flags %s', async (_label, body) => {
+      expect(await findingsFor(RULE, { 'app/page.tsx': page(body) })).toHaveLength(1);
+    });
+
+    it('does not let a guarded local in one function vouch for the same name in another', async () => {
+      const findings = await findingsFor(RULE, {
+        'app/page.tsx': `${IMPORT}function a({ searchParams }) {\n  const n = searchParams.n;\n  const target = ${GUARD_SAFE.replaceAll('next', 'n')} ? n : '/';\n  redirect(target);\n}\nexport default function b({ searchParams }) {\n  const target = searchParams.x;\n  redirect(target);\n}`,
+      });
+      expect(findings.map((f) => f.line)).toEqual([9]);
+    });
+
+    it('guards NextResponse.redirect() in a route handler', async () => {
+      const head = "import { NextResponse } from 'next/server';\n";
+      const handler = (check: string) =>
+        `${head}export async function GET(request: Request) {\n  const to = request.nextUrl.searchParams.get('next') ?? '/';\n  ${check}\n  return NextResponse.redirect(new URL(to, request.url));\n}`;
+      const safe = await findingsFor(RULE, {
+        'app/api/a/route.ts': handler(
+          "if (!to.startsWith('/') || to.startsWith('//') || to.includes('\\\\')) return new Response('bad', { status: 400 });",
+        ),
+      });
+      expect(safe).toEqual([]);
+      const unsafe = await findingsFor(RULE, {
+        'app/api/a/route.ts': handler("if (!to) return new Response('bad', { status: 400 });"),
+      });
+      expect(unsafe).toHaveLength(1);
+    });
+  });
+
   describe('NextResponse.redirect() / Response.redirect()', () => {
     const NR = "import { NextResponse } from 'next/server';\n";
     const route = (body: string, head = NR) =>
