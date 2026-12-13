@@ -13,6 +13,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `searchParams`, route `params`, form data or request data (local taint through `const` bindings and
   destructuring). Destinations pinned by a fixed `/path` or `https://host/` prefix are not reported.
 
+### Changed
+
+- **NA007** no longer reports redirects that are guarded by a relative-path check
+  (`startsWith('/')` plus `//` and `/\` rejection, or an equivalent regex), an allowlist
+  (`includes` / `has` / equality) or a same-origin check (`new URL(x, base).origin === …`), whether
+  in an `if`, a ternary, `&&` or an early return.
+
 ## [0.1.0] - 2026-12-09
 
 First public release.
