@@ -50,6 +50,7 @@ describe('cli', () => {
       'NA005',
       'NA006',
       'NA007',
+      'NA008',
     ]);
   });
 
@@ -58,7 +59,7 @@ describe('cli', () => {
     expect(stdout).toContain('app/actions.ts');
     expect(stdout).toContain('NA001');
     expect(stdout).toContain('How to fix');
-    expect(stdout).toMatch(/✖ 17 issues \(2 critical, 11 high, 4 medium\)/);
+    expect(stdout).toMatch(/✖ 18 issues \(2 critical, 12 high, 4 medium\)/);
     expect(stdout).not.toContain('\u001b[');
   });
 
@@ -81,7 +82,7 @@ describe('cli', () => {
     await main([VULNERABLE, '--json']);
     const report = JSON.parse(stdout);
     expect(report.tool).toBe('nextaudit');
-    expect(report.summary).toMatchObject({ total: 17, critical: 2, high: 11, medium: 4, low: 0 });
+    expect(report.summary).toMatchObject({ total: 18, critical: 2, high: 12, medium: 4, low: 0 });
     expect(report.findings[0]).toEqual(
       expect.objectContaining({
         ruleId: expect.stringMatching(/^NA00\d$/),
@@ -107,7 +108,7 @@ describe('cli', () => {
     expect(sarif.version).toBe('2.1.0');
     expect(run.tool.driver.name).toBe('nextaudit');
     expect(run.tool.driver.rules).toHaveLength(rules.length);
-    expect(run.results).toHaveLength(17);
+    expect(run.results).toHaveLength(18);
     for (const result of run.results) {
       expect(run.tool.driver.rules[result.ruleIndex].id).toBe(result.ruleId);
       expect(['error', 'warning', 'note']).toContain(result.level);
@@ -125,7 +126,7 @@ describe('cli', () => {
     const out = join(dir, 'report.sarif');
     expect(await main([VULNERABLE, '--sarif', '-o', out])).toBe(1);
     expect(JSON.parse(readFileSync(out, 'utf8')).version).toBe('2.1.0');
-    expect(stderr).toContain('17 finding(s) written to');
+    expect(stderr).toContain('18 finding(s) written to');
   });
 
   it('applies nextaudit.config.json from the project', async () => {
