@@ -423,4 +423,37 @@ describe('NA007 open-redirect', () => {
       expect(findings).toEqual([]);
     });
   });
+
+  describe('hostname allowlists', () => {
+    it('accepts LIST.includes(url.hostname) as a guard for the value the URL was built from', async () => {
+      const findings = await findingsFor(RULE, {
+        'app/page.tsx': page(
+          "const HOSTS = ['example.com'];\nconst { next } = await searchParams;\nconst target = new URL(next);\nif (!HOSTS.includes(target.hostname)) redirect('/');\nredirect(next);",
+        ),
+      });
+      expect(findings).toEqual([]);
+    });
+
+    it('does not accept a check on an unrelated URL, or on the protocol', async () => {
+      const unrelated = await findingsFor(RULE, {
+        'app/page.tsx': page(
+          "const HOSTS = ['example.com'];\nconst { next } = await searchParams;\nconst other = new URL('https://x.example');\nif (!HOSTS.includes(other.hostname)) redirect('/');\nredirect(next);",
+        ),
+      });
+      expect(unrelated).toHaveLength(1);
+      const protocol = await findingsFor(RULE, {
+        'app/page.tsx': page(
+          "const P = ['https:'];\nconst { next } = await searchParams;\nconst target = new URL(next);\nif (!P.includes(target.protocol)) redirect('/');\nredirect(next);",
+        ),
+      });
+      expect(protocol).toHaveLength(1);
+    });
+  });
+
+  it('treats a fixed host followed by ? or # as pinned', async () => {
+    const findings = await findingsFor(RULE, {
+      'app/page.tsx': page('redirect(`https://example.com?next=${searchParams.next}`);'),
+    });
+    expect(findings).toEqual([]);
+  });
 });

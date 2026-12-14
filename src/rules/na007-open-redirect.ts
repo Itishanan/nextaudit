@@ -45,7 +45,7 @@ const PASSTHROUGH_METHODS = new Set([
 ]);
 
 /** Names bound by a pattern: `a`, `{ a, b: c }`, `[a, ...rest]`, `a = 1`. */
-function boundNames(pattern: Node | null | undefined, out: string[] = []): string[] {
+export function boundNames(pattern: Node | null | undefined, out: string[] = []): string[] {
   if (!pattern) return out;
   switch (pattern.type) {
     case 'Identifier':
@@ -103,7 +103,7 @@ function seedFromParam(param: Node, tainted: Set<string>): void {
 /** A string that pins the destination to this site: `/path…` (not `//`) or `https://host/…`. */
 function pinsDestination(prefix: string): boolean {
   if (/^\/[^/\\]/.test(prefix)) return true;
-  return /^https?:\/\/[^/?#@\\]+\//i.test(prefix);
+  return /^https?:\/\/[^/?#@\\]+[/?#]/i.test(prefix);
 }
 
 /** `req.url` / `request.url`. */
@@ -117,7 +117,7 @@ function isRequestUrl(expr: Node): boolean {
   );
 }
 
-class Taint {
+export class Taint {
   readonly names = new Set<string>();
   /** Local names bound to a URL built from the incoming request. */
   readonly urlNames = new Set<string>();
@@ -375,6 +375,17 @@ function guardFacts(expr: Node, when: boolean, taint: Taint, depth = 0): Facts {
         // An allowlist the request cannot influence: `ALLOWED.includes(next)`, `new Set([...]).has(next)`.
         if (target.type === 'Identifier' && isLiteralList(receiver, taint))
           add(target.name, 'allow');
+        // `ALLOWED_HOSTS.includes(url.hostname)`: the check vouches for `url` (and the value it was built from).
+        if (
+          target.type === 'MemberExpression' &&
+          ['origin', 'host', 'hostname'].includes(
+            keyName(target.property, target.computed) ?? '',
+          ) &&
+          unwrap(target.object).type === 'Identifier' &&
+          isLiteralList(receiver, taint)
+        ) {
+          add((unwrap(target.object) as t.Identifier).name, 'allow');
+        }
       }
     }
     return out;
@@ -497,7 +508,7 @@ interface GuardRange {
 }
 
 /** Source ranges inside which a request-derived local is known to be safe to redirect to. */
-function guardRanges(file: ParsedFile, taint: Taint): GuardRange[] {
+export function guardRanges(file: ParsedFile, taint: Taint): GuardRange[] {
   const ranges: GuardRange[] = [];
   const aliases = new Map<string, string[]>();
   walk(file.ast.program, (node) => {
@@ -654,7 +665,7 @@ function isDirectSource(node: Node, taint: Taint): boolean {
 }
 
 /** True when every request-derived value in `arg` is guarded where it is used. */
-function isGuarded(arg: Node, taint: Taint, ranges: readonly GuardRange[]): boolean {
+export function isGuarded(arg: Node, taint: Taint, ranges: readonly GuardRange[]): boolean {
   if (ranges.length === 0) return false;
   const stats: Stats = { used: 0, unguarded: 0 };
   guardStats(arg, taint, ranges, stats);
