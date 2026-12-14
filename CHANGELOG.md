@@ -13,12 +13,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `searchParams`, route `params`, form data or request data (local taint through `const` bindings and
   destructuring). Destinations pinned by a fixed `/path` or `https://host/` prefix are not reported.
 
+- **NA008 ssrf** — `fetch()`, `axios`, `got`, `ky`, `ofetch`, `undici` and friends called with a URL
+  derived from the request body, query string, route `params`, `searchParams` or form data. Fixed-host
+  prefixes, env-based base URLs, lookup tables and hostname allowlists are not reported. Taint is tracked
+  through local variables, destructuring and template literals, per top-level function.
+
 ### Changed
 
 - **NA007** no longer reports redirects that are guarded by a relative-path check
   (`startsWith('/')` plus `//` and `/\` rejection, or an equivalent regex), an allowlist
   (`includes` / `has` / equality) or a same-origin check (`new URL(x, base).origin === …`), whether
   in an `if`, a ternary, `&&` or an early return.
+- **NA007** recognises `ALLOWED.includes(url.hostname)` hostname allowlists and treats a fixed host followed
+  directly by `?` or `#` (`https://example.com?next=${x}`) as pinned.
 
 ## [0.1.0] - 2026-12-09
 

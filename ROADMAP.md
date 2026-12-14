@@ -20,8 +20,8 @@ and docs. Want to help? Pick an unchecked item, open an issue saying you're on i
 - [x] NA007 open-redirect: `redirect()` / `permanentRedirect()` with values from `searchParams`, `params` or `formData`
 - [x] NA007: cover `NextResponse.redirect()` / `Response.redirect()` in route handlers and middleware
 - [x] NA007: recognise allowlist / same-origin checks (`url.origin === …`, `startsWith('/')` without `//`) to avoid false positives
-- [ ] NA008 ssrf: `fetch(userInput)` in route handlers and server actions (request body, query, params)
-- [ ] NA008: track simple taint through local variables and template literals (`fetch(\`${base}/${id}\`)`is fine,`fetch(url)` is not)
+- [x] NA008 ssrf: `fetch(userInput)` in route handlers and server actions (request body, query, params)
+- [x] NA008: track simple taint through local variables and template literals (`fetch(\`${base}/${id}\`)`is fine,`fetch(url)` is not)
 - [ ] NA009 unsafe-remote-images: `images.remotePatterns` with `hostname: '**'` or `domains` wildcards in next.config
 - [ ] NA010 production-source-maps: `productionBrowserSourceMaps: true`
 - [ ] NA011 auth-route-rate-limit: login / signup / password-reset actions and routes without a rate limiter call (`ratelimit.limit`, `@upstash/ratelimit`, `arcjet`, …)
