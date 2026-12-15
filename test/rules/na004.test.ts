@@ -17,7 +17,7 @@ describe('NA004 missing-security-headers', () => {
     const result = await audit(fixture('vulnerable-app'));
     const findings = result.findings.filter((f) => f.ruleId === RULE);
     expect(findings).toHaveLength(1);
-    expect(findings[0]).toMatchObject({ file: 'next.config.js', line: 5, severity: 'medium' });
+    expect(findings[0]).toMatchObject({ file: 'next.config.js', line: 7, severity: 'medium' });
     expect(findings[0]?.message).toBe(
       'headers() in next.config.js does not set: Content-Security-Policy, Strict-Transport-Security, X-Content-Type-Options, Referrer-Policy',
     );

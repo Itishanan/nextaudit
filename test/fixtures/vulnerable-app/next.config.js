@@ -1,6 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // VULNERABLE: the image optimizer will fetch from any host.
+  images: { remotePatterns: [{ protocol: 'https', hostname: '**' }] },
   // VULNERABLE: only one of the recommended security headers is set.
   async headers() {
     return [
