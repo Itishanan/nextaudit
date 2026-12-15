@@ -153,6 +153,7 @@ How to fix
 | [NA006](./docs/rules/NA006.md) | `vulnerable-next-version`  | worst matching advisory             | Installed / locked / declared `next` version inside a reviewed GitHub Security Advisory range, with the minimum safe upgrade                              |
 | [NA007](./docs/rules/NA007.md) | `open-redirect`            | medium                              | `redirect()` / `permanentRedirect()` from `next/navigation` called with values from `searchParams`, route `params` or form data                           |
 | [NA008](./docs/rules/NA008.md) | `ssrf`                     | high                                | `fetch()` / `axios` / `got` / `undici` called with a URL from the request body, query, route `params` or form data                                        |
+| [NA009](./docs/rules/NA009.md) | `unsafe-remote-images`     | medium                              | `images.remotePatterns` with `hostname: '**'` (or `**.com`-style suffixes), wildcards in `images.domains`                                                 |
 
 Each rule page explains what is detected, why it matters, how to fix it, configuration,
 suppression and known limitations.

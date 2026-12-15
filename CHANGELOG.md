@@ -18,6 +18,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   prefixes, env-based base URLs, lookup tables and hostname allowlists are not reported. Taint is tracked
   through local variables, destructuring and template literals, per top-level function.
 
+- **NA009 unsafe-remote-images** — `images.remotePatterns` entries with `hostname: '**'`, bare-TLD or
+  shared-hosting suffix wildcards (`**.com`, `**.vercel.app`), and wildcard entries in `images.domains`
+  in `next.config.*`. Local bindings, spreads, ternaries and `||` fallbacks are followed.
+
 ### Changed
 
 - **NA007** no longer reports redirects that are guarded by a relative-path check
