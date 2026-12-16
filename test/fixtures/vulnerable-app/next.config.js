@@ -12,6 +12,8 @@ const nextConfig = {
       },
     ];
   },
+  // VULNERABLE: original client source is published as .js.map files.
+  productionBrowserSourceMaps: true,
 };
 
 module.exports = nextConfig;

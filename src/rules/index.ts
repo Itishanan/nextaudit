@@ -8,6 +8,7 @@ import { vulnerableNextVersion } from './na006-vulnerable-next-version.js';
 import { openRedirect } from './na007-open-redirect.js';
 import { ssrf } from './na008-ssrf.js';
 import { unsafeRemoteImages } from './na009-unsafe-remote-images.js';
+import { productionSourceMaps } from './na010-production-source-maps.js';
 
 /** All built-in rules, in id order. */
 export const rules: Rule[] = [
@@ -20,4 +21,5 @@ export const rules: Rule[] = [
   openRedirect,
   ssrf,
   unsafeRemoteImages,
+  productionSourceMaps,
 ];
