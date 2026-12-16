@@ -22,6 +22,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   shared-hosting suffix wildcards (`**.com`, `**.vercel.app`), and wildcard entries in `images.domains`
   in `next.config.*`. Local bindings, spreads, ternaries and `||` fallbacks are followed.
 
+- **NA010 production-source-maps** — `productionBrowserSourceMaps: true` in `next.config.*`, including
+  values bound to local constants, ternary / `||` branches and later `config.productionBrowserSourceMaps = true`
+  assignments.
+
 ### Changed
 
 - **NA007** no longer reports redirects that are guarded by a relative-path check

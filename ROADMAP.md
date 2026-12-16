@@ -23,7 +23,7 @@ and docs. Want to help? Pick an unchecked item, open an issue saying you're on i
 - [x] NA008 ssrf: `fetch(userInput)` in route handlers and server actions (request body, query, params)
 - [x] NA008: track simple taint through local variables and template literals (`fetch(\`${base}/${id}\`)`is fine,`fetch(url)` is not)
 - [x] NA009 unsafe-remote-images: `images.remotePatterns` with `hostname: '**'` or `domains` wildcards in next.config
-- [ ] NA010 production-source-maps: `productionBrowserSourceMaps: true`
+- [x] NA010 production-source-maps: `productionBrowserSourceMaps: true`
 - [ ] NA011 auth-route-rate-limit: login / signup / password-reset actions and routes without a rate limiter call (`ratelimit.limit`, `@upstash/ratelimit`, `arcjet`, …)
 - [ ] NA012 insecure-cookies: `cookies().set()` / `response.cookies.set()` for session-like cookies without `httpOnly`, `secure` and `sameSite`
 - [ ] NA012: cover `Set-Cookie` headers built by hand and `iron-session` / `jose` cookie options

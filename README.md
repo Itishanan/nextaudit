@@ -154,6 +154,7 @@ How to fix
 | [NA007](./docs/rules/NA007.md) | `open-redirect`            | medium                              | `redirect()` / `permanentRedirect()` from `next/navigation` called with values from `searchParams`, route `params` or form data                           |
 | [NA008](./docs/rules/NA008.md) | `ssrf`                     | high                                | `fetch()` / `axios` / `got` / `undici` called with a URL from the request body, query, route `params` or form data                                        |
 | [NA009](./docs/rules/NA009.md) | `unsafe-remote-images`     | medium                              | `images.remotePatterns` with `hostname: '**'` (or `**.com`-style suffixes), wildcards in `images.domains`                                                 |
+| [NA010](./docs/rules/NA010.md) | `production-source-maps`   | low                                 | `productionBrowserSourceMaps: true` in next.config                                                                                                        |
 
 Each rule page explains what is detected, why it matters, how to fix it, configuration,
 suppression and known limitations.
