@@ -104,6 +104,7 @@ export const DEFAULT_CONFIG: NextAuditConfig = {
   sanitizers: DEFAULT_SANITIZERS,
   publicEnvAllowlist: [],
   publicActions: DEFAULT_PUBLIC_ACTIONS,
+  rateLimitFunctions: [],
   failOn: 'high',
 };
 
@@ -117,6 +118,7 @@ const STRING_ARRAY_KEYS = [
   'sanitizers',
   'publicEnvAllowlist',
   'publicActions',
+  'rateLimitFunctions',
 ] as const;
 const KNOWN_KEYS = new Set<string>(['$schema', 'rules', 'failOn', ...STRING_ARRAY_KEYS]);
 
@@ -149,6 +151,7 @@ export function resolveConfig(
     sanitizers: [...DEFAULT_CONFIG.sanitizers],
     publicEnvAllowlist: [...DEFAULT_CONFIG.publicEnvAllowlist],
     publicActions: [...DEFAULT_CONFIG.publicActions],
+    rateLimitFunctions: [...DEFAULT_CONFIG.rateLimitFunctions],
   };
 
   for (const key of STRING_ARRAY_KEYS) {

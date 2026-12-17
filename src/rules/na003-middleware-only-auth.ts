@@ -233,13 +233,13 @@ export function analyzeMiddleware(ctx: ProjectContext): MiddlewareAnalysis | nul
   };
 }
 
-interface Endpoint {
+export interface Endpoint {
   label: string;
   node: Node;
   reportNode: Node;
 }
 
-function routeHandlerEndpoints(file: ParsedFile, route: string): Endpoint[] {
+export function routeHandlerEndpoints(file: ParsedFile, route: string): Endpoint[] {
   const endpoints: Endpoint[] = [];
   const bindings = topLevelBindings(file.ast);
   for (const stmt of file.ast.program.body) {
@@ -268,7 +268,7 @@ function routeHandlerEndpoints(file: ParsedFile, route: string): Endpoint[] {
   return endpoints;
 }
 
-function pagesApiEndpoint(file: ParsedFile, route: string): Endpoint | null {
+export function pagesApiEndpoint(file: ParsedFile, route: string): Endpoint | null {
   const bindings = topLevelBindings(file.ast);
   for (const stmt of file.ast.program.body) {
     if (stmt.type !== 'ExportDefaultDeclaration') continue;

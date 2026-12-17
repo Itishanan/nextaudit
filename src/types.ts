@@ -70,6 +70,8 @@ export interface NextAuditConfig {
   publicEnvAllowlist: string[];
   /** Server action names (supports `*` wildcards) that are intentionally public, e.g. `signIn`. */
   publicActions: string[];
+  /** Extra function names (supports `*` wildcards) that count as a rate limiter, e.g. `enforceLimit`. */
+  rateLimitFunctions: string[];
   /** Minimum severity that makes the CLI exit non-zero. */
   failOn: Severity | 'none';
 }

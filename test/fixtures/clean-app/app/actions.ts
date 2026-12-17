@@ -4,6 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/db';
 import { getViewerOrThrow } from '@/lib/auth';
+import { ratelimit } from '@/lib/ratelimit';
+import { headers } from 'next/headers';
 
 export async function createPost(formData: FormData) {
   const session = await auth();
@@ -24,5 +26,8 @@ export async function listPosts() {
 }
 
 export async function signUp(formData: FormData) {
+  const ip = (await headers()).get('x-forwarded-for') ?? 'unknown';
+  const { success } = await ratelimit.limit(ip);
+  if (!success) throw new Error('Too many attempts');
   await prisma.user.create({ data: { email: String(formData.get('email')) } });
 }
