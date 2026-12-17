@@ -26,6 +26,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   values bound to local constants, ternary / `||` branches and later `config.productionBrowserSourceMaps = true`
   assignments.
 
+- **NA011 auth-route-rate-limit** — login / signup / password-reset / OTP route handlers, Pages API routes
+  and server actions with no rate limiter (`@upstash/ratelimit`, Arcjet, `rate-limiter-flexible`, `*rateLimit*`
+  helpers, wrappers; helpers are followed across files). A limiter in middleware covers every route. New
+  `rateLimitFunctions` config option for custom helpers.
+
 ### Changed
 
 - **NA007** no longer reports redirects that are guarded by a relative-path check

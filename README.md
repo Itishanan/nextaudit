@@ -155,6 +155,7 @@ How to fix
 | [NA008](./docs/rules/NA008.md) | `ssrf`                     | high                                | `fetch()` / `axios` / `got` / `undici` called with a URL from the request body, query, route `params` or form data                                        |
 | [NA009](./docs/rules/NA009.md) | `unsafe-remote-images`     | medium                              | `images.remotePatterns` with `hostname: '**'` (or `**.com`-style suffixes), wildcards in `images.domains`                                                 |
 | [NA010](./docs/rules/NA010.md) | `production-source-maps`   | low                                 | `productionBrowserSourceMaps: true` in next.config                                                                                                        |
+| [NA011](./docs/rules/NA011.md) | `auth-route-rate-limit`    | medium                              | login / signup / password-reset / OTP route handlers, API routes and server actions that never call a rate limiter                                        |
 
 Each rule page explains what is detected, why it matters, how to fix it, configuration,
 suppression and known limitations.
@@ -223,6 +224,9 @@ SARIF output is validated against the official OASIS SARIF 2.1.0 schema in the t
 
   // Server actions that are intentionally public (sign-in, newsletter, …). Extends the defaults.
   "publicActions": ["joinBeta"],
+
+  // Your own rate-limit helpers (NA011); * is a wildcard.
+  "rateLimitFunctions": ["enforceLimit", "throttle*"],
 
   // Exit non-zero at or above this severity (CLI --fail-on wins).
   "failOn": "high",
