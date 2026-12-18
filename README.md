@@ -156,6 +156,7 @@ How to fix
 | [NA009](./docs/rules/NA009.md) | `unsafe-remote-images`     | medium                              | `images.remotePatterns` with `hostname: '**'` (or `**.com`-style suffixes), wildcards in `images.domains`                                                 |
 | [NA010](./docs/rules/NA010.md) | `production-source-maps`   | low                                 | `productionBrowserSourceMaps: true` in next.config                                                                                                        |
 | [NA011](./docs/rules/NA011.md) | `auth-route-rate-limit`    | medium                              | login / signup / password-reset / OTP route handlers, API routes and server actions that never call a rate limiter                                        |
+| [NA012](./docs/rules/NA012.md) | `insecure-cookies`         | medium                              | session / token cookies set with `cookies().set()` or `response.cookies.set()` without `httpOnly`, `secure` or `sameSite`                                 |
 
 Each rule page explains what is detected, why it matters, how to fix it, configuration,
 suppression and known limitations.

@@ -31,6 +31,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   helpers, wrappers; helpers are followed across files). A limiter in middleware covers every route. New
   `rateLimitFunctions` config option for custom helpers.
 
+- **NA012 insecure-cookies** — session / token cookies set via `cookies().set()` (`next/headers`) or
+  `response.cookies.set()` without `httpOnly`, `secure` or `sameSite`, or with them explicitly disabled.
+  Local option objects, spreads and helper functions are followed; deletions, CSRF cookies and
+  `request.cookies` are not reported.
+
 ### Changed
 
 - **NA007** no longer reports redirects that are guarded by a relative-path check
