@@ -10,6 +10,7 @@ import { ssrf } from './na008-ssrf.js';
 import { unsafeRemoteImages } from './na009-unsafe-remote-images.js';
 import { productionSourceMaps } from './na010-production-source-maps.js';
 import { authRouteRateLimit } from './na011-auth-route-rate-limit.js';
+import { insecureCookies } from './na012-insecure-cookies.js';
 
 /** All built-in rules, in id order. */
 export const rules: Rule[] = [
@@ -24,4 +25,5 @@ export const rules: Rule[] = [
   unsafeRemoteImages,
   productionSourceMaps,
   authRouteRateLimit,
+  insecureCookies,
 ];
