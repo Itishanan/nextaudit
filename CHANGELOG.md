@@ -35,6 +35,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `response.cookies.set()` without `httpOnly`, `secure` or `sameSite`, or with them explicitly disabled.
   Local option objects, spreads and helper functions are followed; deletions, CSRF cookies and
   `request.cookies` are not reported.
+- **NA012** also covers hand-built `Set-Cookie` headers (`Headers.set/append`, `res.setHeader`, `headers` objects,
+  `cookie.serialize`) and `iron-session` `cookieOptions` that disable `httpOnly`, `secure` or `sameSite`.
 
 ### Changed
 
