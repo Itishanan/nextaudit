@@ -252,6 +252,150 @@ const FLAG_TEXT: Record<Flag, { missing: string; weak: string }> = {
   },
 };
 
+/** Marks a dynamic `${…}` / concatenated part inside flattened header text. */
+const DYNAMIC = '\u0000';
+
+/** Flatten a string / template / `a + b` expression into text, with `DYNAMIC` for unknown parts. */
+function flatText(node: Node, resolve: (n: Node) => Node, depth = 0): string {
+  const n = resolve(node);
+  const literal = stringValue(n);
+  if (literal !== null) return literal;
+  if (depth > MAX_HOPS * 2) return DYNAMIC;
+  if (n.type === 'TemplateLiteral') {
+    let out = '';
+    n.quasis.forEach((q, i) => {
+      out += q.value.cooked ?? q.value.raw;
+      const expr = n.expressions[i];
+      if (expr) out += flatText(expr, resolve, depth + 1);
+    });
+    return out;
+  }
+  if (n.type === 'BinaryExpression' && n.operator === '+') {
+    return flatText(n.left, resolve, depth + 1) + flatText(n.right, resolve, depth + 1);
+  }
+  return DYNAMIC;
+}
+
+/** Judge one hand-built `Set-Cookie` header value; returns a finding message or null. */
+function checkSetCookieText(text: string): { message: string; severity: Severity } | null {
+  const [pair = '', ...attrs] = text.split(';');
+  const eq = pair.indexOf('=');
+  if (eq <= 0) return null;
+  const name = pair.slice(0, eq).trim();
+  if (name.includes(DYNAMIC) || !isSessionLike(name)) return null;
+  const value = pair.slice(eq + 1).trim();
+  if (value === '') return null; // clearing
+  // Attributes we cannot read (`${opts}`) may add the flags: stay quiet instead of guessing.
+  const opaque = attrs.some(
+    (a) => a.includes(DYNAMIC) && !/^\s*(?:path|domain|max-age|expires|priority)\s*=/i.test(a),
+  );
+  const known = attrs.map((a) => a.trim().toLowerCase());
+  const has = (flag: string): boolean => known.some((a) => a === flag);
+  const sameSite = known.find((a) => a.startsWith('samesite'));
+  const maxAge = known.find((a) => a.startsWith('max-age'));
+  if (maxAge && /^max-age\s*=\s*(0|-)/.test(maxAge)) return null;
+  if (known.some((a) => /^expires\s*=.*1970/.test(a))) return null;
+
+  const problems: string[] = [];
+  let severity: Severity = 'low';
+  if (!has('httponly') && !opaque) {
+    problems.push(FLAG_TEXT.httpOnly.missing.replace('`httpOnly`', '`HttpOnly`'));
+    severity = 'medium';
+  }
+  if (!has('secure') && !opaque)
+    problems.push(FLAG_TEXT.secure.missing.replace('`secure`', '`Secure`'));
+  if (!sameSite && !opaque) {
+    problems.push(FLAG_TEXT.sameSite.missing.replace('`sameSite`', '`SameSite`'));
+  } else if (
+    sameSite &&
+    /^samesite\s*=\s*none$/.test(sameSite) &&
+    !has('partitioned') // CHIPS: the sanctioned form for cross-site embeds
+  ) {
+    problems.push(FLAG_TEXT.sameSite.weak.replace('`sameSite`', '`SameSite`'));
+  }
+  if (problems.length === 0) return null;
+  return {
+    severity,
+    message: `Cookie \`${name}\` looks like a session/token cookie in a hand-built Set-Cookie header: ${problems.join('; ')}`,
+  };
+}
+
+const isSetCookieName = (node: Node | undefined, resolve: (n: Node) => Node): boolean => {
+  if (!node) return false;
+  const s = stringValue(resolve(node));
+  return s !== null && s.toLowerCase() === 'set-cookie';
+};
+
+/** `fetch(url, { headers })` / `new Request(…)`: `Set-Cookie` there is a request header, not a response. */
+function isOutgoingRequest(parents: readonly Node[]): boolean {
+  for (let i = parents.length - 1; i >= 0 && i >= parents.length - 4; i--) {
+    const p = parents[i];
+    if (!p) continue;
+    if (p.type === 'NewExpression' && p.callee.type === 'Identifier') {
+      return p.callee.name === 'Request';
+    }
+    if (isCall(p)) return p.callee.type === 'Identifier' && p.callee.name === 'fetch';
+  }
+  return false;
+}
+
+/** `new Response(…, { headers: { 'Set-Cookie': … } })`, `headers.append('Set-Cookie', …)`, `res.setHeader(…)`. */
+function setCookieHeaderValues(
+  node: Node,
+  resolve: (n: Node) => Node,
+  parents: readonly Node[],
+): { at: Node; values: Node[] }[] {
+  const out: { at: Node; values: Node[] }[] = [];
+  const collect = (valueNode: Node): Node[] => {
+    const v = resolve(valueNode);
+    return v.type === 'ArrayExpression'
+      ? v.elements.flatMap((e) => (e && e.type !== 'SpreadElement' ? [e as Node] : []))
+      : [valueNode];
+  };
+  if (node.type === 'ObjectProperty') {
+    const key = keyName(node.key, node.computed);
+    if (key?.toLowerCase() === 'set-cookie' && !isOutgoingRequest(parents)) {
+      out.push({ at: node, values: collect(node.value) });
+    }
+  } else if (isCall(node)) {
+    const callee = unwrap(node.callee);
+    if (callee.type !== 'MemberExpression' && callee.type !== 'OptionalMemberExpression')
+      return out;
+    const method = keyName(callee.property, callee.computed);
+    if (
+      method !== 'set' &&
+      method !== 'append' &&
+      method !== 'setHeader' &&
+      method !== 'appendHeader'
+    )
+      return out;
+    const args = firstArgs(node.arguments);
+    const [nameArg, valueArg] = args;
+    if (isSetCookieName(nameArg, resolve) && valueArg) {
+      out.push({ at: node, values: collect(valueArg) });
+    }
+  }
+  return out;
+}
+
+/** iron-session options (`{ cookieName, password, cookieOptions }`) that explicitly weaken a flag. */
+function matchIronOptions(
+  obj: Node,
+  resolve: (n: Node) => Node,
+): { name: string; options: Node } | null {
+  if (obj.type !== 'ObjectExpression') return null;
+  const props = new Map<string, Node>();
+  for (const p of obj.properties) {
+    if (p.type !== 'ObjectProperty') continue;
+    const k = keyName(p.key, p.computed);
+    if (k) props.set(k, p.value);
+  }
+  const cookieName = props.get('cookieName');
+  const options = props.get('cookieOptions');
+  if (!cookieName || !props.has('password') || !options) return null;
+  return { name: stringValue(resolve(cookieName)) ?? 'session', options };
+}
+
 export const insecureCookies: Rule = {
   id: 'NA012',
   name: 'insecure-cookies',
@@ -264,9 +408,95 @@ export const insecureCookies: Rule = {
     const findings: RawFinding[] = [];
     for (const rel of ctx.sourceFiles) {
       const text = ctx.readText(rel);
-      if (!text || !/\.set\s*\(/.test(text) || !/cookies/.test(text)) continue;
+      if (!text) continue;
+      const hasSetCookie = /set-cookie/i.test(text);
+      const hasSerialize = /from\s+['"]cookie['"]|require\(\s*['"]cookie['"]\s*\)/.test(text);
+      const hasIron = /iron-session/.test(text) && /cookieOptions/.test(text);
+      const hasJar = /\.set\s*\(/.test(text) && /cookies/.test(text);
+      if (!hasSetCookie && !hasIron && !hasJar && !hasSerialize) continue;
       const file = ctx.parse(rel);
       if (!file) continue;
+
+      if (hasSetCookie || hasIron || hasSerialize) {
+        walk(file.ast.program, (node, parents) => {
+          const resolve = resolver(parents);
+          if (hasSetCookie) {
+            for (const { at, values } of setCookieHeaderValues(node, resolve, parents)) {
+              for (const v of values) {
+                const verdict = checkSetCookieText(flatText(v, resolve));
+                if (!verdict) continue;
+                findings.push({
+                  file: rel,
+                  line: lineOf(at),
+                  column: columnOf(at),
+                  severity: verdict.severity,
+                  message: verdict.message,
+                });
+              }
+            }
+          }
+          if (hasSerialize && isCall(node)) {
+            // `serialize(name, value, options)` from the `cookie` package builds a Set-Cookie value.
+            const callee = unwrap(node.callee);
+            const fnName =
+              callee.type === 'Identifier'
+                ? callee.name
+                : callee.type === 'MemberExpression'
+                  ? keyName(callee.property, callee.computed)
+                  : null;
+            const args = firstArgs(node.arguments);
+            const [nameArg, valueArg, optionsArg] = args;
+            if (fnName === 'serialize' && nameArg && valueArg) {
+              const label = cookieLabel(nameArg, resolve, parents);
+              const value = stringValue(resolve(valueArg));
+              const options = readOptions(optionsArg, resolve);
+              if (label !== null && isSessionLike(label) && value !== '' && !options.clears) {
+                const problems: string[] = [];
+                let severity: Severity = 'low';
+                for (const flag of FLAGS) {
+                  const state = options.state[flag];
+                  if (state === 'weak') problems.push(FLAG_TEXT[flag].weak);
+                  else if (state === 'absent' && !options.opaque)
+                    problems.push(FLAG_TEXT[flag].missing);
+                  else continue;
+                  if (flag === 'httpOnly') severity = 'medium';
+                }
+                if (problems.length > 0) {
+                  findings.push({
+                    file: rel,
+                    line: lineOf(node),
+                    column: columnOf(node),
+                    severity,
+                    message: `Cookie \`${stringValue(resolve(nameArg)) ?? label}\` looks like a session/token cookie serialized with \`cookie\`: ${problems.join('; ')}`,
+                  });
+                }
+              }
+            }
+          }
+          if (hasIron && node.type === 'ObjectExpression') {
+            const iron = matchIronOptions(node, resolve);
+            if (!iron) return;
+            const opts = readOptions(iron.options, resolve);
+            if (opts.clears) return;
+            const problems: string[] = [];
+            let severity: Severity = 'low';
+            for (const flag of FLAGS) {
+              if (opts.state[flag] !== 'weak') continue;
+              problems.push(FLAG_TEXT[flag].weak);
+              if (flag === 'httpOnly') severity = 'medium';
+            }
+            if (problems.length === 0) return;
+            findings.push({
+              file: rel,
+              line: lineOf(node),
+              column: columnOf(node),
+              severity,
+              message: `iron-session cookie \`${iron.name}\` overrides the safe defaults: ${problems.join('; ')}`,
+            });
+          }
+        });
+      }
+      if (!hasJar) continue;
       const imports = headersImports(file);
 
       walk(file.ast.program, (node, parents) => {
