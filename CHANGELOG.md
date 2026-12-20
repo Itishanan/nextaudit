@@ -9,6 +9,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **JSON schema for `nextaudit.config.json`** — `schema/nextaudit.config.schema.json`, shipped in the
+  package and importable as `nextaudit/config.schema.json`. Gives editors autocompletion and validation
+  for `rules` (ids and names), `failOn` and the list options; a test keeps it in sync with the runtime.
+
 - **NA007 open-redirect** — `redirect()` / `permanentRedirect()` called with values derived from
   `searchParams`, route `params`, form data or request data (local taint through `const` bindings and
   destructuring). Destinations pinned by a fixed `/path` or `https://host/` prefix are not reported.

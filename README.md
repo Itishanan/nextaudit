@@ -211,7 +211,7 @@ SARIF output is validated against the official OASIS SARIF 2.1.0 schema in the t
   // Disable a rule ("off") or change its severity. Keys are ids or names.
   "rules": { "NA004": "off", "dangerous-html": "medium" },
 
-  // Extra glob patterns to skip (node_modules, .next, dist, build, out, coverage are always skipped)
+  // Extra glob patterns to skip (node_modules, .git, .next, .vercel, .turbo, .swc, out, dist, build, coverage, storybook-static are always skipped)
   "ignore": ["scripts/**", "**/*.stories.tsx"],
 
   // Your own auth helpers; * is a wildcard. Extends the built-in list.
@@ -235,6 +235,21 @@ SARIF output is validated against the official OASIS SARIF 2.1.0 schema in the t
 ```
 
 _(The real file must be plain JSON — no comments.)_
+
+### Editor autocompletion
+
+A JSON schema ships with the package. Point `$schema` at it for completion, hover docs and
+validation in VS Code, JetBrains and any editor that understands JSON Schema:
+
+```json
+{
+  "$schema": "./node_modules/nextaudit/schema/nextaudit.config.schema.json",
+  "rules": { "NA004": "off" }
+}
+```
+
+Without a local install, use
+`https://raw.githubusercontent.com/Itishanan/nextaudit/main/schema/nextaudit.config.schema.json`.
 
 ### Inline suppressions
 

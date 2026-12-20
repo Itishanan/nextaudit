@@ -28,7 +28,7 @@ and docs. Want to help? Pick an unchecked item, open an issue saying you're on i
 - [x] NA012 insecure-cookies: `cookies().set()` / `response.cookies.set()` for session-like cookies without `httpOnly`, `secure` and `sameSite`
 - [x] NA012: cover `Set-Cookie` headers built by hand and `iron-session` / `jose` cookie options
 - [ ] Docs page and fixture coverage for every v0.2 rule
-- [ ] Publish `nextaudit.config.json` JSON schema for editor autocompletion
+- [x] Publish `nextaudit.config.json` JSON schema for editor autocompletion
 
 ## v0.3 — CI-native
 
