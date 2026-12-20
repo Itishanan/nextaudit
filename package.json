@@ -32,13 +32,15 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./config.schema.json": "./schema/nextaudit.config.schema.json"
   },
   "bin": {
     "nextaudit": "dist/cli.js"
   },
   "files": [
     "dist",
+    "schema",
     "docs/rules",
     "README.md",
     "LICENSE",

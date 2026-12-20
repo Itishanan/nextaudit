@@ -1,0 +1,172 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/Itishanan/nextaudit/main/schema/nextaudit.config.schema.json",
+  "title": "nextaudit configuration",
+  "description": "Configuration file for nextaudit, the static security audit for Next.js apps.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "URL or path of this JSON schema (editor hint, ignored by nextaudit)."
+    },
+    "rules": {
+      "type": "object",
+      "description": "Disable a rule (\"off\") or override its severity. Keys are rule ids (NA004) or names (missing-security-headers).",
+      "properties": {
+        "NA001": {
+          "enum": ["off", "critical", "high", "medium", "low"],
+          "description": "Setting for NA001 (server-action-no-auth)."
+        },
+        "server-action-no-auth": {
+          "enum": ["off", "critical", "high", "medium", "low"],
+          "description": "Setting for NA001 (server-action-no-auth); same as using the id."
+        },
+        "NA002": {
+          "enum": ["off", "critical", "high", "medium", "low"],
+          "description": "Setting for NA002 (public-env-secret)."
+        },
+        "public-env-secret": {
+          "enum": ["off", "critical", "high", "medium", "low"],
+          "description": "Setting for NA002 (public-env-secret); same as using the id."
+        },
+        "NA003": {
+          "enum": ["off", "critical", "high", "medium", "low"],
+          "description": "Setting for NA003 (middleware-only-auth)."
+        },
+        "middleware-only-auth": {
+          "enum": ["off", "critical", "high", "medium", "low"],
+          "description": "Setting for NA003 (middleware-only-auth); same as using the id."
+        },
+        "NA004": {
+          "enum": ["off", "critical", "high", "medium", "low"],
+          "description": "Setting for NA004 (missing-security-headers)."
+        },
+        "missing-security-headers": {
+          "enum": ["off", "critical", "high", "medium", "low"],
+          "description": "Setting for NA004 (missing-security-headers); same as using the id."
+        },
+        "NA005": {
+          "enum": ["off", "critical", "high", "medium", "low"],
+          "description": "Setting for NA005 (dangerous-html)."
+        },
+        "dangerous-html": {
+          "enum": ["off", "critical", "high", "medium", "low"],
+          "description": "Setting for NA005 (dangerous-html); same as using the id."
+        },
+        "NA006": {
+          "enum": ["off", "critical", "high", "medium", "low"],
+          "description": "Setting for NA006 (vulnerable-next-version)."
+        },
+        "vulnerable-next-version": {
+          "enum": ["off", "critical", "high", "medium", "low"],
+          "description": "Setting for NA006 (vulnerable-next-version); same as using the id."
+        },
+        "NA007": {
+          "enum": ["off", "critical", "high", "medium", "low"],
+          "description": "Setting for NA007 (open-redirect)."
+        },
+        "open-redirect": {
+          "enum": ["off", "critical", "high", "medium", "low"],
+          "description": "Setting for NA007 (open-redirect); same as using the id."
+        },
+        "NA008": {
+          "enum": ["off", "critical", "high", "medium", "low"],
+          "description": "Setting for NA008 (ssrf)."
+        },
+        "ssrf": {
+          "enum": ["off", "critical", "high", "medium", "low"],
+          "description": "Setting for NA008 (ssrf); same as using the id."
+        },
+        "NA009": {
+          "enum": ["off", "critical", "high", "medium", "low"],
+          "description": "Setting for NA009 (unsafe-remote-images)."
+        },
+        "unsafe-remote-images": {
+          "enum": ["off", "critical", "high", "medium", "low"],
+          "description": "Setting for NA009 (unsafe-remote-images); same as using the id."
+        },
+        "NA010": {
+          "enum": ["off", "critical", "high", "medium", "low"],
+          "description": "Setting for NA010 (production-source-maps)."
+        },
+        "production-source-maps": {
+          "enum": ["off", "critical", "high", "medium", "low"],
+          "description": "Setting for NA010 (production-source-maps); same as using the id."
+        },
+        "NA011": {
+          "enum": ["off", "critical", "high", "medium", "low"],
+          "description": "Setting for NA011 (auth-route-rate-limit)."
+        },
+        "auth-route-rate-limit": {
+          "enum": ["off", "critical", "high", "medium", "low"],
+          "description": "Setting for NA011 (auth-route-rate-limit); same as using the id."
+        },
+        "NA012": {
+          "enum": ["off", "critical", "high", "medium", "low"],
+          "description": "Setting for NA012 (insecure-cookies)."
+        },
+        "insecure-cookies": {
+          "enum": ["off", "critical", "high", "medium", "low"],
+          "description": "Setting for NA012 (insecure-cookies); same as using the id."
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/ruleSetting"
+      }
+    },
+    "failOn": {
+      "enum": ["none", "critical", "high", "medium", "low"],
+      "default": "high",
+      "description": "Exit non-zero when a finding at or above this severity exists. The CLI flag --fail-on wins."
+    },
+    "ignore": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Extra glob patterns to skip, relative to the scanned directory. node_modules, .git, .next, .vercel, .turbo, .swc, out, dist, build, coverage and storybook-static are always skipped."
+    },
+    "authFunctions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Your own authentication / session helpers. `*` is a wildcard. Extends the built-in list."
+    },
+    "sanitizers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Your own HTML sanitizer functions (NA005). `*` is a wildcard. Extends the built-in list."
+    },
+    "publicEnvAllowlist": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "NEXT_PUBLIC_ variables that are public by design (NA002)."
+    },
+    "publicActions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Server actions that are intentionally public, e.g. sign-in or newsletter forms (NA001). `*` is a wildcard. Extends the built-in list."
+    },
+    "rateLimitFunctions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Your own rate-limit helpers (NA011). `*` is a wildcard."
+    }
+  },
+  "additionalProperties": true,
+  "definitions": {
+    "ruleSetting": {
+      "enum": ["off", "critical", "high", "medium", "low"],
+      "description": "\"off\" disables the rule; a severity overrides its default."
+    }
+  }
+}
