@@ -50,6 +50,6 @@ body:
     id: versions
     attributes:
       label: Versions
-      placeholder: 'nextaudit 0.1.0, next 15.5.29, node 22.12.0, macOS'
+      placeholder: 'nextaudit 0.2.0, next 15.5.29, node 22.12.0, macOS'
     validations:
       required: true

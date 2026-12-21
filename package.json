@@ -1,6 +1,6 @@
 {
   "name": "nextaudit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Static security audit CLI for Next.js apps: unauthenticated server actions, leaked NEXT_PUBLIC_ secrets, middleware-only auth, missing security headers, unsafe HTML and vulnerable Next.js versions.",
   "keywords": [
     "nextjs",

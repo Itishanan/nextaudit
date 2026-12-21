@@ -51,10 +51,10 @@ npx nextaudit --sarif -o nextaudit.sarif   # GitHub code scanning
 ```
 
 > **Note:** the npm package is publish-ready but **not on the registry yet**, so `npx nextaudit`
-> will work once v0.1.0 is published. Until then, run it from source (same flags):
+> will work once v0.2.0 is published. Until then, run it from source (same flags):
 >
 > ```bash
-> git clone --depth 1 --branch v0.1.0 https://github.com/Itishanan/nextaudit
+> git clone --depth 1 --branch v0.2.0 https://github.com/Itishanan/nextaudit
 > cd nextaudit && npm ci            # `prepare` builds dist/
 > node dist/cli.js /path/to/your/next-app
 > ```
@@ -180,10 +180,10 @@ jobs:
         with:
           node-version: 22
       # Until the npm release: install the tagged version from source, outside the workspace.
-      # After it is published, replace these two steps with `npx nextaudit@0.1.0 ...`.
+      # After it is published, replace these two steps with `npx nextaudit@0.2.0 ...`.
       - name: Install nextaudit
         run: |
-          git clone --depth 1 --branch v0.1.0 https://github.com/Itishanan/nextaudit "$RUNNER_TEMP/nextaudit"
+          git clone --depth 1 --branch v0.2.0 https://github.com/Itishanan/nextaudit "$RUNNER_TEMP/nextaudit"
           cd "$RUNNER_TEMP/nextaudit" && npm ci
       - name: Scan
         run: node "$RUNNER_TEMP/nextaudit/dist/cli.js" . --sarif -o nextaudit.sarif --fail-on none

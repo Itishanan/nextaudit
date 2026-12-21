@@ -7,7 +7,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-21
+
 ### Added
+
+- **Docs/fixture coverage test** — CI now fails if a rule lacks a docs page, a README table row, a
+  changelog entry, or a hit in the `vulnerable-app` fixture (and if `clean-app` triggers anything).
 
 - **JSON schema for `nextaudit.config.json`** — `schema/nextaudit.config.schema.json`, shipped in the
   package and importable as `nextaudit/config.schema.json`. Gives editors autocompletion and validation
@@ -81,5 +86,6 @@ First public release.
 - Inline suppressions: `// nextaudit-ignore NA001`, `// nextaudit-ignore-file NA004`.
 - Programmatic API (`import { audit } from 'nextaudit'`).
 
-[Unreleased]: https://github.com/Itishanan/nextaudit/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Itishanan/nextaudit/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Itishanan/nextaudit/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Itishanan/nextaudit/releases/tag/v0.1.0
