@@ -1,0 +1,70 @@
+name: nextaudit
+description: Static security audit for Next.js apps. Uploads SARIF to GitHub code scanning and writes a findings table to the job summary.
+author: Abdul Hanan
+branding:
+  icon: shield
+  color: gray-dark
+
+inputs:
+  path:
+    description: Directory of the Next.js app to scan, relative to the workspace.
+    required: false
+    default: '.'
+  fail-on:
+    description: Fail the job when a finding is at least this severe (critical, high, medium, low, none). Empty uses `failOn` from the config file, else `high`.
+    required: false
+    default: ''
+  config:
+    description: Path to a nextaudit.config.json, relative to the workspace. Empty uses ./nextaudit.config.json inside `path` if present.
+    required: false
+    default: ''
+  upload-sarif:
+    description: Upload the SARIF report to GitHub code scanning. Needs the `security-events` write permission and code scanning enabled for the repo.
+    required: false
+    default: 'true'
+
+outputs:
+  findings:
+    description: Number of findings reported.
+    value: ${{ steps.scan.outputs.findings }}
+  sarif-file:
+    description: Absolute path of the generated SARIF report.
+    value: ${{ steps.scan.outputs.sarif-file }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 22
+
+    # nextaudit is not on npm yet: build the action's own checkout (`prepare` runs tsup).
+    - name: Install nextaudit
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: npm ci --no-audit --no-fund
+
+    - name: Scan
+      id: scan
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_CONFIG: ${{ inputs.config }}
+      run: node "$GITHUB_ACTION_PATH/scripts/action-run.mjs"
+
+    - name: Upload SARIF
+      if: ${{ !cancelled() && inputs.upload-sarif != 'false' && steps.scan.outputs.sarif-file != '' }}
+      # Fork and Dependabot PRs get a read-only token: uploading would fail, so don't fail the job.
+      continue-on-error: ${{ github.event.pull_request.head.repo.fork == true || github.actor == 'dependabot[bot]' }}
+      uses: github/codeql-action/upload-sarif@v4
+      with:
+        sarif_file: ${{ steps.scan.outputs.sarif-file }}
+        category: nextaudit
+
+    - name: Apply fail-on gate
+      if: ${{ !cancelled() && steps.scan.outputs.gate-failed == 'true' }}
+      shell: bash
+      run: |
+        echo "::error::nextaudit found issues at or above the fail-on severity (see the job summary)"
+        exit 1
