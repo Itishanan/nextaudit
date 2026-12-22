@@ -195,7 +195,36 @@ jobs:
       - run: node "$RUNNER_TEMP/nextaudit/dist/cli.js" . --fail-on high
 ```
 
-A first-party `uses: Itishanan/nextaudit@v0` action is on the [roadmap](./ROADMAP.md).
+### The composite action
+
+The repository ships a composite action that does all of the above in one step. It is on `main`
+and will get a stable tag with the next release. Until then pin a full commit SHA (`@main` runs
+unreviewed code in a job that holds `security-events: write`):
+
+```yaml
+jobs:
+  nextaudit:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # upload SARIF
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Itishanan/nextaudit@<commit-sha>
+        with:
+          fail-on: high
+```
+
+| Input          | Default | Description                                                                         |
+| -------------- | ------- | ----------------------------------------------------------------------------------- |
+| `path`         | `.`     | Directory of the Next.js app, relative to the workspace                             |
+| `fail-on`      | _empty_ | `critical`, `high`, `medium`, `low` or `none`; empty uses `failOn` from your config |
+| `config`       | _empty_ | Path to a `nextaudit.config.json`                                                   |
+| `upload-sarif` | `true`  | Upload SARIF to code scanning (needs `security-events: write`)                      |
+
+Outputs: `findings` (count) and `sarif-file`. A findings table (first 50 rows) is added to the job summary. The
+SARIF upload runs even when the `fail-on` gate fails the job; on fork and Dependabot PRs (read-only token) an upload failure does not fail the job. The action builds nextaudit from its
+own checkout (the package is not on npm yet), which adds an `npm ci` + build to every run.
 
 Findings then show up under **Security → Code scanning** and as PR annotations. SARIF results carry
 `security-severity` scores so GitHub buckets them as critical / high / medium / low, and file paths

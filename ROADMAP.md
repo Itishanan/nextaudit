@@ -32,8 +32,8 @@ and docs. Want to help? Pick an unchecked item, open an issue saying you're on i
 
 ## v0.3 — CI-native
 
-- [ ] `action.yml` composite GitHub Action (`uses: Itishanan/nextaudit@v0`) that runs the scan and uploads SARIF
-- [ ] Action inputs: `path`, `fail-on`, `config`, `upload-sarif`; job summary with a findings table
+- [x] `action.yml` composite GitHub Action (`uses: Itishanan/nextaudit@v0`) that runs the scan and uploads SARIF
+- [x] Action inputs: `path`, `fail-on`, `config`, `upload-sarif`; job summary with a findings table
 - [ ] Baseline file: `nextaudit --baseline-write` records current findings with stable fingerprints
 - [ ] Baseline mode: `--baseline nextaudit-baseline.json` reports only new findings
 - [ ] `--fix` suggestions: print ready-to-paste patches for NA004 headers and NA002 renames

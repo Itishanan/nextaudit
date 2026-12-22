@@ -7,6 +7,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Composite GitHub Action** (`action.yml`) — `uses: Itishanan/nextaudit@<ref>` scans the checked-out
+  repo, uploads SARIF to code scanning and writes a severity-sorted findings table to the job
+  summary. Inputs: `path`, `fail-on`, `config`, `upload-sarif`; outputs: `findings`, `sarif-file`.
+  Inputs are passed through environment variables, never interpolated into shell. The SARIF upload
+  runs even when the `fail-on` gate fails the job.
+
 ## [0.2.0] - 2026-12-21
 
 ### Added
