@@ -27,3 +27,11 @@ export {
   type RuleSetting,
   type Severity,
 } from './types.js';
+export {
+  createBaseline,
+  fingerprintFindings,
+  formatBaseline,
+  BASELINE_FILENAME,
+  type Baseline,
+  type BaselineEntry,
+} from './baseline.js';

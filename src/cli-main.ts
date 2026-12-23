@@ -1,4 +1,6 @@
 import { writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { BASELINE_FILENAME, createBaseline, formatBaseline } from './baseline.js';
 import { parseArgs } from 'node:util';
 import { audit, shouldFail } from './audit.js';
 import { ConfigError } from './config.js';
@@ -20,6 +22,8 @@ Options
   -o, --output <file>    Write the report to a file instead of stdout
   --fail-on <severity>   Exit 1 when a finding is at least this severe:
                          critical | high | medium | low | none   (default: high)
+  --baseline-write       Record the current findings in a baseline file and exit 0
+  --baseline-file <file> Baseline path (default: nextaudit-baseline.json in the scanned path; relative paths resolve from the cwd)
   -c, --config <file>    Config file (default: ./nextaudit.config.json if present)
   --no-color             Disable colors (also honours NO_COLOR)
   --list-rules           List available rules and exit
@@ -35,6 +39,7 @@ Examples
   $ npx nextaudit
   $ npx nextaudit apps/web --fail-on medium
   $ npx nextaudit --sarif -o nextaudit.sarif
+  $ npx nextaudit --baseline-write
 
 Docs: ${HOMEPAGE}
 `;
@@ -58,6 +63,8 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
         sarif: { type: 'boolean' },
         output: { type: 'string', short: 'o' },
         'fail-on': { type: 'string' },
+        'baseline-write': { type: 'boolean' },
+        'baseline-file': { type: 'string' },
         config: { type: 'string', short: 'c' },
         color: { type: 'boolean' },
         'no-color': { type: 'boolean' },
@@ -93,6 +100,20 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     process.stderr.write('nextaudit: --json and --sarif are mutually exclusive\n');
     return 2;
   }
+  if (values['baseline-write'] && (values.json || values.sarif || values.output)) {
+    process.stderr.write(
+      'nextaudit: --baseline-write cannot be combined with --json, --sarif or -o\n',
+    );
+    return 2;
+  }
+  if (values['baseline-file'] === '') {
+    process.stderr.write('nextaudit: --baseline-file requires a non-empty path\n');
+    return 2;
+  }
+  if (values['baseline-file'] !== undefined && !values['baseline-write']) {
+    process.stderr.write('nextaudit: --baseline-file requires --baseline-write\n');
+    return 2;
+  }
   if (positionals.length > 1) {
     process.stderr.write('nextaudit: expected at most one path\n');
     return 2;
@@ -112,6 +133,21 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   const root = positionals[0] ?? '.';
   try {
     const result = await audit(root, values.config ? { configPath: values.config } : {});
+    if (values['baseline-write']) {
+      const target = values['baseline-file']
+        ? resolve(values['baseline-file'])
+        : resolve(result.root, BASELINE_FILENAME);
+      try {
+        writeFileSync(target, formatBaseline(createBaseline(result.root, result.findings)));
+      } catch (error) {
+        process.stderr.write(`nextaudit: cannot write baseline: ${(error as Error).message}\n`);
+        return 2;
+      }
+      process.stderr.write(
+        `nextaudit: baseline with ${result.findings.length} finding(s) written to ${target}\n`,
+      );
+      return 0;
+    }
     let report: string;
     if (values.sarif) report = formatSarif(result, rules);
     else if (values.json) report = formatJson(result);
