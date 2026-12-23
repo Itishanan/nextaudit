@@ -59,15 +59,24 @@ npx nextaudit --sarif -o nextaudit.sarif   # GitHub code scanning
 > node dist/cli.js /path/to/your/next-app
 > ```
 
-| Option                 | Description                                                         |
-| ---------------------- | ------------------------------------------------------------------- |
-| `--json`               | JSON report (`summary`, `findings[]`, `warnings[]`)                 |
-| `--sarif`              | SARIF 2.1.0 report for GitHub code scanning and other SARIF viewers |
-| `-o, --output <file>`  | Write the report to a file instead of stdout                        |
-| `--fail-on <severity>` | `critical`, `high` (default), `medium`, `low` or `none`             |
-| `-c, --config <file>`  | Config file (default: `./nextaudit.config.json` when present)       |
-| `--no-color`           | Disable colors (`NO_COLOR` is honoured too)                         |
-| `--list-rules`         | Print all rules                                                     |
+| Option                 | Description                                                            |
+| ---------------------- | ---------------------------------------------------------------------- |
+| `--json`               | JSON report (`summary`, `findings[]`, `warnings[]`)                    |
+| `--sarif`              | SARIF 2.1.0 report for GitHub code scanning and other SARIF viewers    |
+| `-o, --output <file>`  | Write the report to a file instead of stdout                           |
+| `--fail-on <severity>` | `critical`, `high` (default), `medium`, `low` or `none`                |
+| `--baseline-write`     | Record current findings in `nextaudit-baseline.json` and exit 0        |
+| `--baseline-file <f>`  | Baseline path (default: `nextaudit-baseline.json` in the scanned path) |
+| `-c, --config <file>`  | Config file (default: `./nextaudit.config.json` when present)          |
+| `--no-color`           | Disable colors (`NO_COLOR` is honoured too)                            |
+| `--list-rules`         | Print all rules                                                        |
+
+**Baseline:** `nextaudit --baseline-write` snapshots today's findings into `nextaudit-baseline.json`
+(commit it). Each entry has a fingerprint built from the rule, file, normalised source line and
+message, so it survives unrelated edits that only shift line numbers. Reading the baseline to hide
+known findings (`--baseline`) is the next roadmap item, so the file is write-only for now. Editing
+the flagged line, or renaming/moving the file, produces a new fingerprint. Duplicate findings carry
+a positional `-n` suffix; the hash before it is what identifies a finding.
 
 **Exit codes:** `0` no findings at or above `--fail-on` · `1` findings at or above `--fail-on` ·
 `2` usage or configuration error.

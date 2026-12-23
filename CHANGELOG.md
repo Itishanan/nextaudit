@@ -9,6 +9,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`--baseline-write`** records current findings in `nextaudit-baseline.json` with line-shift-stable
+  fingerprints (rule + file + normalised source line + message, plus an occurrence index for
+  duplicates). Output is deterministic. `--baseline-file <file>` picks another path. Exits 0.
 - **Composite GitHub Action** (`action.yml`) — `uses: Itishanan/nextaudit@<ref>` scans the checked-out
   repo, uploads SARIF to code scanning and writes a severity-sorted findings table to the job
   summary. Inputs: `path`, `fail-on`, `config`, `upload-sarif`; outputs: `findings`, `sarif-file`.
