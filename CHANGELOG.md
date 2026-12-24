@@ -9,6 +9,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`--baseline <file>`** reports only findings that are not in the baseline, so `--fail-on` gates new
+  problems only. Fingerprints are matched as a multiset; stale entries are reported; `--json` gains
+  `summary.baselined`. A missing/invalid baseline exits 2.
 - **`--baseline-write`** records current findings in `nextaudit-baseline.json` with line-shift-stable
   fingerprints (rule + file + normalised source line + message, plus an occurrence index for
   duplicates). Output is deterministic. `--baseline-file <file>` picks another path. Exits 0.

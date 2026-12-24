@@ -83,6 +83,8 @@ export interface AuditResult {
   filesScanned: number;
   /** Findings silenced by `nextaudit-ignore` comments. */
   suppressed: number;
+  /** Findings hidden because a `--baseline` file already records them (set only with `--baseline`). */
+  baselined?: number;
   /** Detected `next` version, if any. */
   nextVersion: string | null;
   /** Non-fatal problems such as files that failed to parse. */

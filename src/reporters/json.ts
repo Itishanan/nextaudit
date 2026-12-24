@@ -13,6 +13,7 @@ export function formatJson(result: AuditResult): string {
         total: result.findings.length,
         ...countBySeverity(result.findings),
         suppressed: result.suppressed,
+        ...(result.baselined === undefined ? {} : { baselined: result.baselined }),
         filesScanned: result.filesScanned,
         durationMs: result.durationMs,
       },

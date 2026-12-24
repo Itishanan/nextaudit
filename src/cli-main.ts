@@ -1,6 +1,13 @@
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { BASELINE_FILENAME, createBaseline, formatBaseline } from './baseline.js';
+import {
+  BASELINE_FILENAME,
+  BaselineError,
+  applyBaseline,
+  createBaseline,
+  formatBaseline,
+  readBaseline,
+} from './baseline.js';
 import { parseArgs } from 'node:util';
 import { audit, shouldFail } from './audit.js';
 import { ConfigError } from './config.js';
@@ -22,6 +29,7 @@ Options
   -o, --output <file>    Write the report to a file instead of stdout
   --fail-on <severity>   Exit 1 when a finding is at least this severe:
                          critical | high | medium | low | none   (default: high)
+  --baseline <file>      Hide findings recorded in a baseline file; report only new ones
   --baseline-write       Record the current findings in a baseline file and exit 0
   --baseline-file <file> Baseline path (default: nextaudit-baseline.json in the scanned path; relative paths resolve from the cwd)
   -c, --config <file>    Config file (default: ./nextaudit.config.json if present)
@@ -40,6 +48,7 @@ Examples
   $ npx nextaudit apps/web --fail-on medium
   $ npx nextaudit --sarif -o nextaudit.sarif
   $ npx nextaudit --baseline-write
+  $ npx nextaudit --baseline nextaudit-baseline.json
 
 Docs: ${HOMEPAGE}
 `;
@@ -63,6 +72,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
         sarif: { type: 'boolean' },
         output: { type: 'string', short: 'o' },
         'fail-on': { type: 'string' },
+        baseline: { type: 'string' },
         'baseline-write': { type: 'boolean' },
         'baseline-file': { type: 'string' },
         config: { type: 'string', short: 'c' },
@@ -106,8 +116,22 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     );
     return 2;
   }
+  if (values.baseline === '') {
+    process.stderr.write('nextaudit: --baseline requires a non-empty path\n');
+    return 2;
+  }
+  if (values.baseline !== undefined && values['baseline-write']) {
+    process.stderr.write('nextaudit: --baseline cannot be combined with --baseline-write\n');
+    return 2;
+  }
   if (values['baseline-file'] === '') {
     process.stderr.write('nextaudit: --baseline-file requires a non-empty path\n');
+    return 2;
+  }
+  if (values['baseline-file'] !== undefined && values.baseline !== undefined) {
+    process.stderr.write(
+      'nextaudit: --baseline-file is for --baseline-write; pass the path to --baseline instead\n',
+    );
     return 2;
   }
   if (values['baseline-file'] !== undefined && !values['baseline-write']) {
@@ -132,7 +156,8 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
 
   const root = positionals[0] ?? '.';
   try {
-    const result = await audit(root, values.config ? { configPath: values.config } : {});
+    const baseline = values.baseline === undefined ? null : readBaseline(resolve(values.baseline));
+    let result = await audit(root, values.config ? { configPath: values.config } : {});
     if (values['baseline-write']) {
       const target = values['baseline-file']
         ? resolve(values['baseline-file'])
@@ -147,6 +172,20 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
         `nextaudit: baseline with ${result.findings.length} finding(s) written to ${target}\n`,
       );
       return 0;
+    }
+    if (baseline) {
+      const applied = applyBaseline(result.root, result.findings, baseline);
+      result = { ...result, findings: applied.findings, baselined: applied.baselined };
+      process.stderr.write(
+        `nextaudit: ${applied.baselined} known finding(s) hidden by baseline` +
+          (applied.stale > 0
+            ? `; ${applied.stale} baseline entr${applied.stale === 1 ? 'y' : 'ies'} no longer match (fixed or changed — refresh with --baseline-write)`
+            : '') +
+          (applied.baselined === 0 && applied.stale > 0
+            ? ' (nothing matched: was the baseline written from a different scanned path?)'
+            : '') +
+          '\n',
+      );
     }
     let report: string;
     if (values.sarif) report = formatSarif(result, rules);
@@ -165,7 +204,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     const failOn = (failOnArg as Severity | 'none' | undefined) ?? result.failOn;
     return shouldFail(result.findings, failOn) ? 1 : 0;
   } catch (error) {
-    if (error instanceof ConfigError) {
+    if (error instanceof ConfigError || error instanceof BaselineError) {
       process.stderr.write(`nextaudit: ${error.message}\n`);
       return 2;
     }
