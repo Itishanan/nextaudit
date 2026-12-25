@@ -9,6 +9,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`--format markdown`** prints a PR-comment-ready report (severity breakdown, findings table capped at 50
+  rows, collapsible fixes; scanned text is escaped). `--format` also accepts `pretty|json|sarif`; `--json` and
+  `--sarif` remain as aliases.
 - **`--baseline <file>`** reports only findings that are not in the baseline, so `--fail-on` gates new
   problems only. Fingerprints are matched as a multiset; stale entries are reported; `--json` gains
   `summary.baselined`. A missing/invalid baseline exits 2.

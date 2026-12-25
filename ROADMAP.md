@@ -39,7 +39,7 @@ and docs. Want to help? Pick an unchecked item, open an issue saying you're on i
 - [ ] `--fix` suggestions: print ready-to-paste patches for NA004 headers and NA002 renames
 - [ ] `--fix` for NA005 JSON-LD (`.replace(/</g, '\\u003c')`)
 - [ ] `--changed-since <git-ref>` to scan only files touched in a PR
-- [ ] Markdown reporter (`--format markdown`) for PR comments
+- [x] Markdown reporter (`--format markdown`) for PR comments
 
 ## v0.4 — Coverage & scale
 
