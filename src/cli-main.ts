@@ -12,6 +12,7 @@ import { parseArgs } from 'node:util';
 import { audit, shouldFail } from './audit.js';
 import { ConfigError } from './config.js';
 import { formatJson } from './reporters/json.js';
+import { formatMarkdown } from './reporters/markdown.js';
 import { createColors, formatPretty } from './reporters/pretty.js';
 import { formatSarif } from './reporters/sarif.js';
 import { rules } from './rules/index.js';
@@ -24,8 +25,9 @@ Usage
   $ nextaudit [path] [options]
 
 Options
-  --json                 Print findings as JSON
-  --sarif                Print findings as SARIF 2.1.0 (GitHub code scanning)
+  --format <name>        Report format: pretty (default) | json | sarif | markdown
+  --json                 Shorthand for --format json
+  --sarif                Shorthand for --format sarif (GitHub code scanning)
   -o, --output <file>    Write the report to a file instead of stdout
   --fail-on <severity>   Exit 1 when a finding is at least this severe:
                          critical | high | medium | low | none   (default: high)
@@ -47,6 +49,7 @@ Examples
   $ npx nextaudit
   $ npx nextaudit apps/web --fail-on medium
   $ npx nextaudit --sarif -o nextaudit.sarif
+  $ npx nextaudit --format markdown -o nextaudit.md
   $ npx nextaudit --baseline-write
   $ npx nextaudit --baseline nextaudit-baseline.json
 
@@ -68,6 +71,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
       args: argv,
       allowPositionals: true,
       options: {
+        format: { type: 'string' },
         json: { type: 'boolean' },
         sarif: { type: 'boolean' },
         output: { type: 'string', short: 'o' },
@@ -106,13 +110,29 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     process.stdout.write(listRules(color));
     return 0;
   }
-  if (values.json && values.sarif) {
-    process.stderr.write('nextaudit: --json and --sarif are mutually exclusive\n');
+  const FORMATS = ['pretty', 'json', 'sarif', 'markdown'] as const;
+  type Format = (typeof FORMATS)[number];
+  if (values.format !== undefined && !(FORMATS as readonly string[]).includes(values.format)) {
+    process.stderr.write(`nextaudit: --format must be one of ${FORMATS.join(', ')}\n`);
     return 2;
   }
-  if (values['baseline-write'] && (values.json || values.sarif || values.output)) {
+  const requested = new Set<Format>();
+  if (values.json) requested.add('json');
+  if (values.sarif) requested.add('sarif');
+  if (values.format !== undefined && values.format !== 'pretty')
+    requested.add(values.format as Format);
+  if (requested.size > 1) {
+    process.stderr.write('nextaudit: --json, --sarif and --format are mutually exclusive\n');
+    return 2;
+  }
+  const format: Format = [...requested][0] ?? 'pretty';
+  if (values.format === 'pretty' && requested.size > 0) {
+    process.stderr.write('nextaudit: --format pretty conflicts with --json/--sarif\n');
+    return 2;
+  }
+  if (values['baseline-write'] && (format !== 'pretty' || values.output)) {
     process.stderr.write(
-      'nextaudit: --baseline-write cannot be combined with --json, --sarif or -o\n',
+      'nextaudit: --baseline-write cannot be combined with --json, --sarif, --format or -o\n',
     );
     return 2;
   }
@@ -188,8 +208,9 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
       );
     }
     let report: string;
-    if (values.sarif) report = formatSarif(result, rules);
-    else if (values.json) report = formatJson(result);
+    if (format === 'sarif') report = formatSarif(result, rules);
+    else if (format === 'json') report = formatJson(result);
+    else if (format === 'markdown') report = formatMarkdown(result, rules);
     else report = formatPretty(result, { color: color && !values.output, rules });
 
     if (values.output) {
