@@ -8,6 +8,7 @@ import {
   formatBaseline,
   readBaseline,
 } from './baseline.js';
+import { ChangedSinceError, changedFilesSince, filterChanged } from './changed.js';
 import { parseArgs } from 'node:util';
 import { audit, shouldFail } from './audit.js';
 import { ConfigError } from './config.js';
@@ -32,6 +33,8 @@ Options
   --fail-on <severity>   Exit 1 when a finding is at least this severe:
                          critical | high | medium | low | none   (default: high)
   --baseline <file>      Hide findings recorded in a baseline file; report only new ones
+  --changed-since <ref>  Report only findings in files changed since a git ref (merge-base with HEAD,
+                         plus uncommitted and untracked files), e.g. origin/main
   --baseline-write       Record the current findings in a baseline file and exit 0
   --baseline-file <file> Baseline path (default: nextaudit-baseline.json in the scanned path; relative paths resolve from the cwd)
   -c, --config <file>    Config file (default: ./nextaudit.config.json if present)
@@ -50,6 +53,7 @@ Examples
   $ npx nextaudit apps/web --fail-on medium
   $ npx nextaudit --sarif -o nextaudit.sarif
   $ npx nextaudit --format markdown -o nextaudit.md
+  $ npx nextaudit --changed-since origin/main
   $ npx nextaudit --baseline-write
   $ npx nextaudit --baseline nextaudit-baseline.json
 
@@ -77,6 +81,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
         output: { type: 'string', short: 'o' },
         'fail-on': { type: 'string' },
         baseline: { type: 'string' },
+        'changed-since': { type: 'string' },
         'baseline-write': { type: 'boolean' },
         'baseline-file': { type: 'string' },
         config: { type: 'string', short: 'c' },
@@ -136,6 +141,14 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     );
     return 2;
   }
+  if (values['changed-since'] === '') {
+    process.stderr.write('nextaudit: --changed-since requires a git ref\n');
+    return 2;
+  }
+  if (values['changed-since'] !== undefined && values['baseline-write']) {
+    process.stderr.write('nextaudit: --changed-since cannot be combined with --baseline-write\n');
+    return 2;
+  }
   if (values.baseline === '') {
     process.stderr.write('nextaudit: --baseline requires a non-empty path\n');
     return 2;
@@ -177,6 +190,10 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   const root = positionals[0] ?? '.';
   try {
     const baseline = values.baseline === undefined ? null : readBaseline(resolve(values.baseline));
+    const changed =
+      values['changed-since'] === undefined
+        ? null
+        : changedFilesSince(resolve(root), values['changed-since']);
     let result = await audit(root, values.config ? { configPath: values.config } : {});
     if (values['baseline-write']) {
       const target = values['baseline-file']
@@ -207,6 +224,14 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
           '\n',
       );
     }
+    if (changed) {
+      const before = result.findings.length;
+      result = { ...result, findings: filterChanged(result.findings, changed) };
+      process.stderr.write(
+        `nextaudit: --changed-since ${values['changed-since']}: ${changed.size} changed file(s); ` +
+          `${before - result.findings.length} finding(s) in unchanged files hidden\n`,
+      );
+    }
     let report: string;
     if (format === 'sarif') report = formatSarif(result, rules);
     else if (format === 'json') report = formatJson(result);
@@ -225,7 +250,11 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     const failOn = (failOnArg as Severity | 'none' | undefined) ?? result.failOn;
     return shouldFail(result.findings, failOn) ? 1 : 0;
   } catch (error) {
-    if (error instanceof ConfigError || error instanceof BaselineError) {
+    if (
+      error instanceof ConfigError ||
+      error instanceof BaselineError ||
+      error instanceof ChangedSinceError
+    ) {
       process.stderr.write(`nextaudit: ${error.message}\n`);
       return 2;
     }
