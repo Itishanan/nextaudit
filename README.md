@@ -59,22 +59,30 @@ npx nextaudit --sarif -o nextaudit.sarif   # GitHub code scanning
 > node dist/cli.js /path/to/your/next-app
 > ```
 
-| Option                 | Description                                                                  |
-| ---------------------- | ---------------------------------------------------------------------------- |
-| `--format <name>`      | `pretty` (default), `json`, `sarif` or `markdown` (for PR comments)          |
-| `--json`               | JSON report (`summary`, `findings[]`, `warnings[]`); same as `--format json` |
-| `--sarif`              | SARIF 2.1.0 report for GitHub code scanning; same as `--format sarif`        |
-| `-o, --output <file>`  | Write the report to a file instead of stdout                                 |
-| `--fail-on <severity>` | `critical`, `high` (default), `medium`, `low` or `none`                      |
-| `--baseline <file>`    | Hide findings recorded in the baseline; report and gate on new ones only     |
-| `--baseline-write`     | Record current findings in `nextaudit-baseline.json` and exit 0              |
-| `--baseline-file <f>`  | Baseline path (default: `nextaudit-baseline.json` in the scanned path)       |
-| `-c, --config <file>`  | Config file (default: `./nextaudit.config.json` when present)                |
-| `--no-color`           | Disable colors (`NO_COLOR` is honoured too)                                  |
-| `--list-rules`         | Print all rules                                                              |
+| Option                  | Description                                                                  |
+| ----------------------- | ---------------------------------------------------------------------------- |
+| `--format <name>`       | `pretty` (default), `json`, `sarif` or `markdown` (for PR comments)          |
+| `--json`                | JSON report (`summary`, `findings[]`, `warnings[]`); same as `--format json` |
+| `--sarif`               | SARIF 2.1.0 report for GitHub code scanning; same as `--format sarif`        |
+| `-o, --output <file>`   | Write the report to a file instead of stdout                                 |
+| `--fail-on <severity>`  | `critical`, `high` (default), `medium`, `low` or `none`                      |
+| `--baseline <file>`     | Hide findings recorded in the baseline; report and gate on new ones only     |
+| `--changed-since <ref>` | Report only findings in files changed since a git ref (e.g. `origin/main`)   |
+| `--baseline-write`      | Record current findings in `nextaudit-baseline.json` and exit 0              |
+| `--baseline-file <f>`   | Baseline path (default: `nextaudit-baseline.json` in the scanned path)       |
+| `-c, --config <file>`   | Config file (default: `./nextaudit.config.json` when present)                |
+| `--no-color`            | Disable colors (`NO_COLOR` is honoured too)                                  |
+| `--list-rules`          | Print all rules                                                              |
 
 **Markdown:** `nextaudit --format markdown -o nextaudit.md` writes a PR-comment-ready report (severity
 breakdown, findings table capped at 50 rows, collapsible "How to fix"). Text from scanned code is escaped.
+
+**Changed files only:** `nextaudit --changed-since origin/main` still scans the whole project (rules need
+cross-file context) but reports and gates on findings in files that differ from the merge-base of the ref
+and `HEAD`, plus uncommitted and untracked files. Handy for PR checks on large codebases. Whole files count: every finding in an edited (or renamed) file is reported, not only lines you touched. A finding that
+points at an unchanged file (say, `next.config.js` missing headers because of a change elsewhere) is
+hidden, so keep a full scan on `main`. In CI, fetch the base ref (`fetch-depth: 0`); an unknown or
+unreachable ref exits 2. Works with `--baseline`; not with `--baseline-write`.
 
 **Baseline:** `nextaudit --baseline-write` snapshots today's findings into `nextaudit-baseline.json`
 (commit it). Each entry has a fingerprint built from the rule, file, normalised source line and

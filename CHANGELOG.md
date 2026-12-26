@@ -9,6 +9,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`--changed-since <git-ref>`** reports and gates on findings in files changed since the ref's merge-base
+  with `HEAD` (plus uncommitted and untracked files). The full project is still scanned for context.
 - **`--format markdown`** prints a PR-comment-ready report (severity breakdown, findings table capped at 50
   rows, collapsible fixes; scanned text is escaped). `--format` also accepts `pretty|json|sarif`; `--json` and
   `--sarif` remain as aliases.
