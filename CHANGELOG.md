@@ -9,6 +9,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`--fix`** prints ready-to-paste patches under findings: NA004 lists the missing header entries (or a
+  complete `headers()` method / `next.config.mjs`), NA002 shows the `NEXT_PUBLIC_` rename (flagging name collisions with existing env
+  variables) without printing values. Files are never modified. Available in pretty, JSON (`suggestion`) and
+  markdown output.
 - **`--changed-since <git-ref>`** reports and gates on findings in files changed since the ref's merge-base
   with `HEAD` (plus uncommitted and untracked files). The full project is still scanned for context.
 - **`--format markdown`** prints a PR-comment-ready report (severity breakdown, findings table capped at 50
