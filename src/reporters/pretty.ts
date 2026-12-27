@@ -86,6 +86,10 @@ export function formatPretty(
       out.push(`  ${pos}${severityLabel(f.severity, c)}${c.cyan(f.ruleId)}  ${f.message}`);
       const defaultFix = ruleById.get(f.ruleId)?.fix;
       if (f.fix && f.fix !== defaultFix) out.push(`  ${' '.repeat(25)}${c.green('→')} ${f.fix}`);
+      if (f.suggestion) {
+        out.push(`  ${' '.repeat(25)}${c.green('Suggested patch:')}`);
+        for (const line of f.suggestion.split('\n')) out.push(`  ${' '.repeat(27)}${c.dim(line)}`);
+      }
     }
   }
 

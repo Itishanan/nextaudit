@@ -105,6 +105,7 @@ export async function audit(rootInput: string, options: AuditOptions = {}): Prom
         column: f.column ?? 1,
         fix: f.fix ?? rule.fix,
         docsUrl: docsUrl(rule.id),
+        ...(f.suggestion ? { suggestion: f.suggestion } : {}),
       });
     }
   }

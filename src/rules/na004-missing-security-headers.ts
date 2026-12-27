@@ -5,6 +5,8 @@ import type { RawFinding, Rule } from '../types.js';
 interface HeaderRequirement {
   /** Display name. */
   name: string;
+  /** Header to suggest when this requirement is missing. */
+  suggest: { key: string; value: string; comment?: string };
   /** Satisfied when any of these strings appears (case-insensitive) in the config sources. */
   anyOf: (strings: Set<string>, joined: string) => boolean;
 }
@@ -12,15 +14,38 @@ interface HeaderRequirement {
 const has = (header: string) => (strings: Set<string>) => strings.has(header);
 
 export const REQUIRED_HEADERS: HeaderRequirement[] = [
-  { name: 'Content-Security-Policy', anyOf: has('content-security-policy') },
+  {
+    name: 'Content-Security-Policy',
+    suggest: {
+      key: 'Content-Security-Policy',
+      value:
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+      comment:
+        "CSP baseline that Next.js works with without nonces (inline scripts allowed): add your third-party origins, try it as Content-Security-Policy-Report-Only first, and move to a nonce-based policy to drop 'unsafe-inline'",
+    },
+    anyOf: has('content-security-policy'),
+  },
   {
     name: 'X-Frame-Options (or CSP frame-ancestors)',
+    suggest: { key: 'X-Frame-Options', value: 'DENY' },
     anyOf: (strings, joined) =>
       strings.has('x-frame-options') || joined.includes('frame-ancestors'),
   },
-  { name: 'Strict-Transport-Security', anyOf: has('strict-transport-security') },
-  { name: 'X-Content-Type-Options', anyOf: has('x-content-type-options') },
-  { name: 'Referrer-Policy', anyOf: has('referrer-policy') },
+  {
+    name: 'Strict-Transport-Security',
+    suggest: { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
+    anyOf: has('strict-transport-security'),
+  },
+  {
+    name: 'X-Content-Type-Options',
+    suggest: { key: 'X-Content-Type-Options', value: 'nosniff' },
+    anyOf: has('x-content-type-options'),
+  },
+  {
+    name: 'Referrer-Policy',
+    suggest: { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+    anyOf: has('referrer-policy'),
+  },
 ];
 
 /** Packages that set a full suite of security headers. */
@@ -88,6 +113,63 @@ function collect(ctx: ProjectContext, files: string[]): Sources {
   return { strings, joined: parts.join('\n'), usesHeaderPackage };
 }
 
+/** Single-quoted JS string, or double-quoted when the text itself contains single quotes. */
+function quote(text: string): string {
+  return text.includes("'") ? JSON.stringify(text) : `'${text}'`;
+}
+
+/** Header entries for the missing requirements, as source lines at the given indent. */
+function headerEntries(missing: HeaderRequirement[], indent: string): string[] {
+  const lines: string[] = [];
+  for (const { suggest } of missing) {
+    if (suggest.comment) lines.push(`${indent}// ${suggest.comment}`);
+    lines.push(`${indent}{ key: '${suggest.key}', value: ${quote(suggest.value)} },`);
+  }
+  return lines;
+}
+
+/**
+ * Ready-to-paste fix. With an existing `headers()` only the missing entries are shown; otherwise a
+ * complete `next.config.mjs` (or a `headers()` method for an existing config).
+ */
+export function suggestHeaders(
+  missing: HeaderRequirement[],
+  mode: 'add-entries' | 'add-method' | 'new-file',
+): string {
+  if (mode === 'add-entries') {
+    return [
+      "// Add to the headers array returned for source '/(.*)' in headers():",
+      ...headerEntries(missing, ''),
+    ].join('\n');
+  }
+  const method = [
+    '  async headers() {',
+    '    return [',
+    '      {',
+    "        source: '/(.*)',",
+    '        headers: [',
+    ...headerEntries(missing, '          '),
+    '        ],',
+    '      },',
+    '    ];',
+    '  },',
+  ];
+  if (mode === 'add-method') {
+    return [
+      '// Add to the config object you export from next.config (if it already has a headers key, merge into it):',
+      ...method,
+    ].join('\n');
+  }
+  return [
+    "/** @type {import('next').NextConfig} */",
+    'const nextConfig = {',
+    ...method,
+    '};',
+    '',
+    'export default nextConfig;',
+  ].join('\n');
+}
+
 /** The `headers` key of the exported config object, for a precise report location. */
 function headersNode(root: Node): Node | null {
   let found: Node | null = null;
@@ -124,9 +206,8 @@ export const missingSecurityHeaders: Rule = {
     const found = collect(ctx, sources);
     if (found.usesHeaderPackage) return [];
 
-    const missing = REQUIRED_HEADERS.filter((h) => !h.anyOf(found.strings, found.joined)).map(
-      (h) => h.name,
-    );
+    const missingReqs = REQUIRED_HEADERS.filter((h) => !h.anyOf(found.strings, found.joined));
+    const missing = missingReqs.map((h) => h.name);
     if (missing.length === 0) return [];
 
     const findings: RawFinding[] = [];
@@ -140,6 +221,7 @@ export const missingSecurityHeaders: Rule = {
         message: node
           ? `headers() in ${configFile} does not set: ${missing.join(', ')}`
           : `${configFile} has no headers() config; missing: ${missing.join(', ')}`,
+        suggestion: suggestHeaders(missingReqs, node ? 'add-entries' : 'add-method'),
       });
     } else {
       findings.push({
@@ -147,7 +229,8 @@ export const missingSecurityHeaders: Rule = {
         line: ctx.lineContaining('package.json', /"next"\s*:/),
         column: 1,
         message: `No next.config.* found, so no security headers are configured; missing: ${missing.join(', ')}`,
-        fix: 'Create next.config.ts with an `async headers()` function that returns the missing headers for source "/(.*)".',
+        fix: 'Create next.config.mjs with an `async headers()` function that returns the missing headers for source "/(.*)".',
+        suggestion: suggestHeaders(missingReqs, 'new-file'),
       });
     }
     return findings;

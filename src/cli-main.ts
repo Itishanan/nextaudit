@@ -35,6 +35,8 @@ Options
   --baseline <file>      Hide findings recorded in a baseline file; report only new ones
   --changed-since <ref>  Report only findings in files changed since a git ref (merge-base with HEAD,
                          plus uncommitted and untracked files), e.g. origin/main
+  --fix                  Print ready-to-paste patches for findings that have one (NA002, NA004).
+                         Never modifies your files
   --baseline-write       Record the current findings in a baseline file and exit 0
   --baseline-file <file> Baseline path (default: nextaudit-baseline.json in the scanned path; relative paths resolve from the cwd)
   -c, --config <file>    Config file (default: ./nextaudit.config.json if present)
@@ -54,6 +56,7 @@ Examples
   $ npx nextaudit --sarif -o nextaudit.sarif
   $ npx nextaudit --format markdown -o nextaudit.md
   $ npx nextaudit --changed-since origin/main
+  $ npx nextaudit --fix
   $ npx nextaudit --baseline-write
   $ npx nextaudit --baseline nextaudit-baseline.json
 
@@ -82,6 +85,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
         'fail-on': { type: 'string' },
         baseline: { type: 'string' },
         'changed-since': { type: 'string' },
+        fix: { type: 'boolean' },
         'baseline-write': { type: 'boolean' },
         'baseline-file': { type: 'string' },
         config: { type: 'string', short: 'c' },
@@ -138,6 +142,12 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   if (values['baseline-write'] && (format !== 'pretty' || values.output)) {
     process.stderr.write(
       'nextaudit: --baseline-write cannot be combined with --json, --sarif, --format or -o\n',
+    );
+    return 2;
+  }
+  if (values.fix && (format === 'sarif' || values['baseline-write'])) {
+    process.stderr.write(
+      'nextaudit: --fix works with the pretty, json and markdown formats, and not with --baseline-write\n',
     );
     return 2;
   }
@@ -231,6 +241,12 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
         `nextaudit: --changed-since ${values['changed-since']}: ${changed.size} changed file(s); ` +
           `${before - result.findings.length} finding(s) in unchanged files hidden\n`,
       );
+    }
+    if (!values.fix) {
+      result = {
+        ...result,
+        findings: result.findings.map(({ suggestion: _unused, ...rest }) => rest),
+      };
     }
     let report: string;
     if (format === 'sarif') report = formatSarif(result, rules);

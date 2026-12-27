@@ -28,6 +28,11 @@ export interface Finding {
   fix: string;
   /** Link to the rule documentation. */
   docsUrl: string;
+  /**
+   * Ready-to-paste patch or snippet for this finding, when the rule can offer one. Never applied
+   * automatically; the CLI only shows it with `--fix`.
+   */
+  suggestion?: string;
 }
 
 /** What a rule reports before the engine decorates it with rule metadata. */
@@ -39,6 +44,8 @@ export interface RawFinding {
   fix?: string;
   /** Overrides the rule's default severity for this specific finding. */
   severity?: Severity;
+  /** Ready-to-paste patch or snippet (see `Finding.suggestion`). */
+  suggestion?: string;
 }
 
 export interface RuleMeta {

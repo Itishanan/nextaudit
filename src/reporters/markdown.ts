@@ -2,6 +2,9 @@ import { SEVERITIES, type AuditResult, type Finding, type RuleMeta } from '../ty
 import { VERSION } from '../version.js';
 import { countBySeverity } from './pretty.js';
 
+/** Most suggested patches included in a markdown report. */
+export const MARKDOWN_MAX_PATCHES = 10;
+
 /** Findings listed in the table before the report is truncated (keeps PR comments under size limits). */
 export const MARKDOWN_MAX_ROWS = 50;
 
@@ -108,6 +111,30 @@ export function formatMarkdown(result: AuditResult, rules: RuleMeta[] = []): str
       out.push(`- ${codeSpan(id)}${text}${link}`);
     }
     out.push('', '</details>');
+
+    const patches = sorted.filter((f) => f.suggestion).slice(0, MARKDOWN_MAX_PATCHES);
+    if (patches.length > 0) {
+      out.push('', '<details><summary>Suggested patches</summary>', '');
+      for (const f of patches) {
+        const body = f.suggestion ?? '';
+        const longest = Math.max(2, ...[...body.matchAll(/`+/g)].map((m) => m[0].length));
+        const fence = '`'.repeat(longest + 1);
+        const lang = /^[-+] /m.test(body) ? 'diff' : 'js';
+        out.push(
+          `${codeSpan(f.ruleId)} ${codeSpan(`${f.file}:${f.line}`)}`,
+          '',
+          `${fence}${lang}`,
+          body,
+          fence,
+          '',
+        );
+      }
+      const total = sorted.filter((f) => f.suggestion).length;
+      if (total > patches.length) {
+        out.push(`_…and ${total - patches.length} more patches. Run nextaudit --fix locally._`, '');
+      }
+      out.push('</details>');
+    }
   }
 
   const meta = [`nextaudit ${VERSION}`, `${result.filesScanned} files scanned`];

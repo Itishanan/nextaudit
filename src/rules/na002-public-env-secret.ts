@@ -155,6 +155,24 @@ function parseEnvLine(line: string): { name: string; value: string } | null {
   return { name: match[1], value };
 }
 
+/**
+ * Rename patch for one variable. The value is never printed. `taken` holds the names already
+ * defined in env files, so the patch never silently overwrites an existing variable.
+ */
+export function suggestRename(name: string, taken: ReadonlySet<string> = new Set()): string {
+  const renamed = name.slice(PREFIX.length);
+  if (!renamed || renamed.startsWith(PREFIX)) {
+    return `Pick a descriptive server-only name for ${name} (without the ${PREFIX} prefix).`;
+  }
+  if (taken.has(renamed)) {
+    return `${renamed} is already defined in your env files: remove ${name}, or merge the two values, then read ${renamed} in server code.`;
+  }
+  if (SECRET_WORDS.has(renamed)) {
+    return `Pick a descriptive server-only name, e.g. SERVICE_${renamed}, instead of the generic ${renamed}:\n- ${name}\n+ SERVICE_${renamed}`;
+  }
+  return `- ${name}\n+ ${renamed}`;
+}
+
 const FIX =
   'Remove the NEXT_PUBLIC_ prefix and read the variable only in server code (route handlers, server actions, server components). NEXT_PUBLIC_ values are inlined into the client JavaScript bundle at build time. Rotate the secret if it was ever deployed.';
 
@@ -169,6 +187,13 @@ export const publicEnvSecret: Rule = {
   run(ctx) {
     const findings: RawFinding[] = [];
     const allowlist = ctx.config.publicEnvAllowlist;
+    const taken = new Set<string>();
+    for (const rel of ctx.envFiles) {
+      for (const line of (ctx.readText(rel) ?? '').split(/\r?\n/)) {
+        const entry = parseEnvLine(line);
+        if (entry) taken.add(entry.name);
+      }
+    }
 
     for (const rel of ctx.envFiles) {
       const text = ctx.readText(rel);
@@ -184,6 +209,7 @@ export const publicEnvSecret: Rule = {
           column: line.indexOf(entry.name) + 1,
           severity: verdict.severity,
           message: `\`${entry.name}\` is exposed to the browser but ${verdict.reason}`,
+          suggestion: suggestRename(entry.name, taken),
         });
       });
     }
@@ -205,6 +231,7 @@ export const publicEnvSecret: Rule = {
           column: columnOf(node),
           severity: verdict.severity,
           message: `\`${name}\` is referenced in code and inlined into the client bundle, but ${verdict.reason}`,
+          suggestion: suggestRename(name, taken),
         });
       };
       walk(file.ast.program, (node) => {
