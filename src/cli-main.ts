@@ -35,7 +35,7 @@ Options
   --baseline <file>      Hide findings recorded in a baseline file; report only new ones
   --changed-since <ref>  Report only findings in files changed since a git ref (merge-base with HEAD,
                          plus uncommitted and untracked files), e.g. origin/main
-  --fix                  Print ready-to-paste patches for findings that have one (NA002, NA004).
+  --fix                  Print ready-to-paste patches for findings that have one (NA002, NA004, NA005).
                          Never modifies your files
   --baseline-write       Record the current findings in a baseline file and exit 0
   --baseline-file <file> Baseline path (default: nextaudit-baseline.json in the scanned path; relative paths resolve from the cwd)

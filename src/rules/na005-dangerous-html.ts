@@ -14,7 +14,9 @@ import {
 } from '../ast.js';
 import type { RawFinding, Rule, Severity } from '../types.js';
 
-type Verdict = { safe: true } | { safe: false; severity: Severity; reason: string; fix?: string };
+type Verdict =
+  | { safe: true }
+  | { safe: false; severity: Severity; reason: string; fix?: string; jsonCall?: Node };
 
 const SAFE: Verdict = { safe: true };
 
@@ -92,6 +94,7 @@ export function classifyHtml(
         severity: 'medium',
         reason: 'JSON.stringify() does not escape `</script>`',
         fix: JSON_FIX,
+        jsonCall: node,
       };
     }
     // `.replace(...)` chains on something else, `marked(x)`, `t('key')`, ...
@@ -126,6 +129,28 @@ export function classifyHtml(
     severity: 'high',
     reason: label ? `\`${label}\` is not sanitized` : 'a dynamic value is not sanitized',
   };
+}
+
+const ESCAPE = ".replace(/</g, '\\\\u003c')";
+
+/**
+ * Ready-to-paste patch for an unescaped `JSON.stringify(...)` call. Shows a before/after pair for a
+ * single-line call, or the suffix to append for a multi-line one. The call may sit on another line
+ * than the finding (`const json = JSON.stringify(x)` above the JSX), so the line is named then.
+ */
+export function suggestJsonEscape(file: ParsedFile, call: Node, findingLine: number): string {
+  const start = call.start;
+  const end = call.end;
+  const line = lineOf(call);
+  const where = line === findingLine ? '' : ` (line ${line})`;
+  if (typeof start !== 'number' || typeof end !== 'number') {
+    return `Append ${ESCAPE} to the JSON.stringify(...) call${where}.`;
+  }
+  const source = file.code.slice(start, end);
+  if (source.includes('\n') || source.length > 120) {
+    return `Append ${ESCAPE} to the JSON.stringify(...) call${where}.`;
+  }
+  return `${where ? `line ${line}:\n` : ''}- ${source}\n+ ${source}${ESCAPE}`;
 }
 
 /** Find the `__html` value inside a `dangerouslySetInnerHTML` object. */
@@ -178,6 +203,9 @@ export const dangerousHtml: Rule = {
           severity: verdict.severity,
           message: `dangerouslySetInnerHTML renders HTML where ${verdict.reason}`,
           ...(verdict.fix ? { fix: verdict.fix } : {}),
+          ...(verdict.jsonCall
+            ? { suggestion: suggestJsonEscape(file, verdict.jsonCall, lineOf(at)) }
+            : {}),
         });
       };
 

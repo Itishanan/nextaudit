@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { audit } from '../src/audit.js';
 import { main } from '../src/cli-main.js';
 import { REQUIRED_HEADERS, suggestHeaders } from '../src/rules/na004-missing-security-headers.js';
+import { suggestJsonEscape } from '../src/rules/na005-dangerous-html.js';
 import { suggestRename } from '../src/rules/na002-public-env-secret.js';
 import { findingsFor, makeProject } from './helpers.js';
 
@@ -230,5 +231,103 @@ describe('--fix', () => {
   it('does not change the exit code', async () => {
     const root = makeProject(files);
     expect(await main([root, '--fix', '--no-color'])).toBe(1);
+  });
+});
+
+describe('NA005 suggestions', () => {
+  const jsx = (body: string) =>
+    `${body}\nexport function C({ post }) { return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON_EXPR }} />; }`;
+
+  it('suggests escaping `<` on a JSON.stringify call', async () => {
+    const [f] = await findingsFor('NA005', {
+      'package.json': PKG,
+      'c.tsx': jsx('').replace('JSON_EXPR', 'JSON.stringify(post)'),
+    });
+    expect(f?.suggestion).toBe(
+      "- JSON.stringify(post)\n+ JSON.stringify(post).replace(/</g, '\\\\u003c')",
+    );
+  });
+
+  it('names the line when the call is bound to a variable elsewhere', async () => {
+    const [f] = await findingsFor('NA005', {
+      'package.json': PKG,
+      'c.tsx': jsx('const json = JSON.stringify({ a: 1 });').replace('JSON_EXPR', 'json'),
+    });
+    expect(f?.suggestion).toBe(
+      "line 1:\n- JSON.stringify({ a: 1 })\n+ JSON.stringify({ a: 1 }).replace(/</g, '\\\\u003c')",
+    );
+  });
+
+  it('suggests only the suffix for a multi-line call', async () => {
+    const [f] = await findingsFor('NA005', {
+      'package.json': PKG,
+      'c.tsx': jsx('').replace('JSON_EXPR', 'JSON.stringify({\n a: post,\n })'),
+    });
+    expect(f?.suggestion).toContain('Append .replace(/</g');
+    expect(f?.suggestion).not.toContain('- JSON');
+  });
+
+  it('applying the patch silences the rule', async () => {
+    const [f] = await findingsFor('NA005', {
+      'package.json': PKG,
+      'c.tsx': jsx('').replace('JSON_EXPR', 'JSON.stringify(post)'),
+    });
+    const patched = (f?.suggestion ?? '')
+      .split('\n')
+      .find((l) => l.startsWith('+ '))
+      ?.slice(2);
+    const root = makeProject({
+      'package.json': PKG,
+      'c.tsx': jsx('').replace('JSON_EXPR', patched ?? ''),
+    });
+    const result = await audit(root);
+    expect(result.findings.filter((x) => x.ruleId === 'NA005')).toEqual([]);
+  });
+
+  it('gives no suggestion for plain unsanitized HTML', async () => {
+    const [f] = await findingsFor('NA005', {
+      'package.json': PKG,
+      'c.tsx': jsx('').replace('JSON_EXPR', 'post.body'),
+    });
+    expect(f?.suggestion).toBeUndefined();
+  });
+
+  it('patches a JSON.stringify inside a template literal', async () => {
+    const [f] = await findingsFor('NA005', {
+      'package.json': PKG,
+      'c.tsx': jsx('').replace('JSON_EXPR', '`${JSON.stringify(post)}`'),
+    });
+    expect(f?.suggestion).toMatch(
+      /^- JSON\.stringify\(post\)\n\+ JSON\.stringify\(post\)\.replace/,
+    );
+  });
+
+  it('patches the React.createElement form and non-ASCII sources', async () => {
+    const [f] = await findingsFor('NA005', {
+      'package.json': PKG,
+      'c.ts':
+        "const t = 'é😀';\r\nexport const e = (post) => createElement('script', { dangerouslySetInnerHTML: { __html: JSON.stringify(post) } });",
+    });
+    expect(f?.suggestion).toMatch(
+      /^- JSON\.stringify\(post\)\n\+ JSON\.stringify\(post\)\.replace/,
+    );
+  });
+
+  it('falls back to the suffix hint for very long calls', async () => {
+    const long = 'x'.repeat(130);
+    const [f] = await findingsFor('NA005', {
+      'package.json': PKG,
+      'c.tsx': jsx('').replace('JSON_EXPR', `JSON.stringify({ ${long}: post })`),
+    });
+    expect(f?.suggestion).toContain('Append .replace(/</g');
+  });
+
+  it('falls back to a generic hint without source offsets', () => {
+    const text = suggestJsonEscape(
+      { rel: 'x.tsx', code: '', ast: {} as never },
+      { type: 'CallExpression', loc: { start: { line: 3 } } } as never,
+      3,
+    );
+    expect(text).toContain('Append .replace(/</g');
   });
 });
