@@ -37,7 +37,7 @@ and docs. Want to help? Pick an unchecked item, open an issue saying you're on i
 - [x] Baseline file: `nextaudit --baseline-write` records current findings with stable fingerprints
 - [x] Baseline mode: `--baseline nextaudit-baseline.json` reports only new findings
 - [x] `--fix` suggestions: print ready-to-paste patches for NA004 headers and NA002 renames
-- [ ] `--fix` for NA005 JSON-LD (`.replace(/</g, '\\u003c')`)
+- [x] `--fix` for NA005 JSON-LD (`.replace(/</g, '\\u003c')`)
 - [x] `--changed-since <git-ref>` to scan only files touched in a PR
 - [x] Markdown reporter (`--format markdown`) for PR comments
 

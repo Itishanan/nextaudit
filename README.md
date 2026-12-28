@@ -59,28 +59,29 @@ npx nextaudit --sarif -o nextaudit.sarif   # GitHub code scanning
 > node dist/cli.js /path/to/your/next-app
 > ```
 
-| Option                  | Description                                                                    |
-| ----------------------- | ------------------------------------------------------------------------------ |
-| `--format <name>`       | `pretty` (default), `json`, `sarif` or `markdown` (for PR comments)            |
-| `--json`                | JSON report (`summary`, `findings[]`, `warnings[]`); same as `--format json`   |
-| `--sarif`               | SARIF 2.1.0 report for GitHub code scanning; same as `--format sarif`          |
-| `-o, --output <file>`   | Write the report to a file instead of stdout                                   |
-| `--fail-on <severity>`  | `critical`, `high` (default), `medium`, `low` or `none`                        |
-| `--baseline <file>`     | Hide findings recorded in the baseline; report and gate on new ones only       |
-| `--changed-since <ref>` | Report only findings in files changed since a git ref (e.g. `origin/main`)     |
-| `--fix`                 | Print ready-to-paste patches (NA002 renames, NA004 headers); never edits files |
-| `--baseline-write`      | Record current findings in `nextaudit-baseline.json` and exit 0                |
-| `--baseline-file <f>`   | Baseline path (default: `nextaudit-baseline.json` in the scanned path)         |
-| `-c, --config <file>`   | Config file (default: `./nextaudit.config.json` when present)                  |
-| `--no-color`            | Disable colors (`NO_COLOR` is honoured too)                                    |
-| `--list-rules`          | Print all rules                                                                |
+| Option                  | Description                                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------ |
+| `--format <name>`       | `pretty` (default), `json`, `sarif` or `markdown` (for PR comments)                                    |
+| `--json`                | JSON report (`summary`, `findings[]`, `warnings[]`); same as `--format json`                           |
+| `--sarif`               | SARIF 2.1.0 report for GitHub code scanning; same as `--format sarif`                                  |
+| `-o, --output <file>`   | Write the report to a file instead of stdout                                                           |
+| `--fail-on <severity>`  | `critical`, `high` (default), `medium`, `low` or `none`                                                |
+| `--baseline <file>`     | Hide findings recorded in the baseline; report and gate on new ones only                               |
+| `--changed-since <ref>` | Report only findings in files changed since a git ref (e.g. `origin/main`)                             |
+| `--fix`                 | Print ready-to-paste patches (NA002 renames, NA004 headers, NA005 JSON-LD escaping); never edits files |
+| `--baseline-write`      | Record current findings in `nextaudit-baseline.json` and exit 0                                        |
+| `--baseline-file <f>`   | Baseline path (default: `nextaudit-baseline.json` in the scanned path)                                 |
+| `-c, --config <file>`   | Config file (default: `./nextaudit.config.json` when present)                                          |
+| `--no-color`            | Disable colors (`NO_COLOR` is honoured too)                                                            |
+| `--list-rules`          | Print all rules                                                                                        |
 
 **Markdown:** `nextaudit --format markdown -o nextaudit.md` writes a PR-comment-ready report (severity
 breakdown, findings table capped at 50 rows, collapsible "How to fix"). Text from scanned code is escaped.
 
 **Suggested patches:** `nextaudit --fix` adds a ready-to-paste patch under findings that have one: NA004
 prints the missing header entries (or a full `headers()` / `next.config.mjs` when there is none), NA002 prints the
-`NEXT_PUBLIC_` rename (and warns when the new name already exists in an env file; never prints values). It never edits your files. Works
+`NEXT_PUBLIC_` rename (and warns when the new name already exists in an env file; never prints values), NA005 shows the
+`JSON.stringify(...)` call with `.replace(/</g, '\\u003c')` appended. It never edits your files. Works
 with pretty, `--json` (`suggestion` field) and markdown output; not with SARIF or `--baseline-write`.
 
 **Changed files only:** `nextaudit --changed-since origin/main` still scans the whole project (rules need
