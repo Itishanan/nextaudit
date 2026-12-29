@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-29
+
 ### Added
 
 - **`--fix`** prints ready-to-paste patches under findings: NA004 lists the missing header entries (or a
@@ -109,6 +111,7 @@ First public release.
 - Inline suppressions: `// nextaudit-ignore NA001`, `// nextaudit-ignore-file NA004`.
 - Programmatic API (`import { audit } from 'nextaudit'`).
 
-[Unreleased]: https://github.com/Itishanan/nextaudit/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Itishanan/nextaudit/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Itishanan/nextaudit/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Itishanan/nextaudit/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Itishanan/nextaudit/releases/tag/v0.1.0
