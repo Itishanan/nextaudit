@@ -7,6 +7,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **NA013 ssr-props-no-auth** — Pages Router `getServerSideProps` that reads from a data layer on an admin /
+  account / billing-style route without a session check, or that returns password hashes, API keys or tokens in
+  `props`. Recognises configured and imported auth helpers, `withPageAuthRequired` and iron-session wrappers, and
+  `req.session`. Config key `NA013` / `ssr-props-no-auth`.
+
 ## [0.3.0] - 2026-12-29
 
 ### Added
