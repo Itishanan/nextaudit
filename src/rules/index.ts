@@ -11,6 +11,7 @@ import { unsafeRemoteImages } from './na009-unsafe-remote-images.js';
 import { productionSourceMaps } from './na010-production-source-maps.js';
 import { authRouteRateLimit } from './na011-auth-route-rate-limit.js';
 import { insecureCookies } from './na012-insecure-cookies.js';
+import { ssrPropsNoAuth } from './na013-ssr-props-no-auth.js';
 
 /** All built-in rules, in id order. */
 export const rules: Rule[] = [
@@ -26,4 +27,5 @@ export const rules: Rule[] = [
   productionSourceMaps,
   authRouteRateLimit,
   insecureCookies,
+  ssrPropsNoAuth,
 ];

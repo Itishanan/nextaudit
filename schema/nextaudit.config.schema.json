@@ -108,6 +108,14 @@
         "insecure-cookies": {
           "enum": ["off", "critical", "high", "medium", "low"],
           "description": "Setting for NA012 (insecure-cookies); same as using the id."
+        },
+        "NA013": {
+          "enum": ["off", "critical", "high", "medium", "low"],
+          "description": "Setting for NA013 (ssr-props-no-auth)."
+        },
+        "ssr-props-no-auth": {
+          "enum": ["off", "critical", "high", "medium", "low"],
+          "description": "Setting for NA013 (ssr-props-no-auth); same as using the id."
         }
       },
       "additionalProperties": {
