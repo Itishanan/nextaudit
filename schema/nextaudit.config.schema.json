@@ -116,6 +116,14 @@
         "ssr-props-no-auth": {
           "enum": ["off", "critical", "high", "medium", "low"],
           "description": "Setting for NA013 (ssr-props-no-auth); same as using the id."
+        },
+        "NA014": {
+          "enum": ["off", "critical", "high", "medium", "low"],
+          "description": "Setting for NA014 (api-method-auth-gap)."
+        },
+        "api-method-auth-gap": {
+          "enum": ["off", "critical", "high", "medium", "low"],
+          "description": "Setting for NA014 (api-method-auth-gap); same as using the id."
         }
       },
       "additionalProperties": {
