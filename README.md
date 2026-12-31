@@ -194,6 +194,7 @@ How to fix
 | [NA011](./docs/rules/NA011.md) | `auth-route-rate-limit`    | medium                              | login / signup / password-reset / OTP route handlers, API routes and server actions that never call a rate limiter                                          |
 | [NA012](./docs/rules/NA012.md) | `insecure-cookies`         | medium                              | session / token cookies set with `cookies().set()` or `response.cookies.set()` without `httpOnly`, `secure` or `sameSite`                                   |
 | [NA013](./docs/rules/NA013.md) | `ssr-props-no-auth`        | high                                | Pages Router `getServerSideProps` that loads data on admin / account pages without a session check, or returns password hashes, API keys or tokens in props |
+| [NA014](./docs/rules/NA014.md) | `api-method-auth-gap`      | high                                | Pages Router API routes that check the session for some `req.method` branches (e.g. GET) but write data in a POST / PUT / PATCH / DELETE branch without one |
 
 Each rule page explains what is detected, why it matters, how to fix it, configuration,
 suppression and known limitations.

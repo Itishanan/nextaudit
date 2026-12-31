@@ -9,6 +9,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **NA014 api-method-auth-gap** — Pages Router API routes that dispatch on `req.method` (`switch`, `if`,
+  `['PUT', 'PATCH'].includes(req.method)`) and authenticate some methods but have a POST / PUT / PATCH / DELETE
+  branch that writes data without a session check. Auth before the dispatch, auth wrappers and local auth helpers
+  count as covering every method. Config key `NA014` / `api-method-auth-gap`.
 - **NA013 ssr-props-no-auth** — Pages Router `getServerSideProps` that reads from a data layer on an admin /
   account / billing-style route without a session check, or that returns password hashes, API keys or tokens in
   `props`. Recognises configured and imported auth helpers, `withPageAuthRequired` and iron-session wrappers, and
