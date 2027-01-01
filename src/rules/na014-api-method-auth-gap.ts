@@ -14,6 +14,11 @@ import {
 } from '../ast.js';
 import { pagesDirs, pagesRoutePath, type ProjectContext } from '../project.js';
 import type { RawFinding, Rule } from '../types.js';
+import {
+  importsNextConnect,
+  routerRegistrations,
+  type RouterRegistration,
+} from './next-connect.js';
 import { pagesApiEndpoint } from './na003-middleware-only-auth.js';
 import { findMutation } from './server-actions.js';
 
@@ -193,6 +198,98 @@ function wrapperChecksAuth(
   return false;
 }
 
+/** Does this `.use()` / `.get()` argument authenticate the caller (an auth helper, or a function that does or answers 401/403)? */
+function registrationGuards(
+  ctx: ProjectContext,
+  rel: string,
+  file: ParsedFile,
+  arg: Node,
+  limit = Infinity,
+): boolean {
+  const bindings = topLevelBindings(file.ast);
+  const target = unwrap(arg);
+  if (target.type === 'Identifier') {
+    if (ctx.isAuthName(target.name) || ctx.authHelpers(rel).has(target.name)) return true;
+    const bound = bindings.get(target.name);
+    return bound ? branchGuards(ctx, rel, unwrap(bound), limit) : false;
+  }
+  return branchGuards(ctx, rel, target, limit);
+}
+
+/** The function bodies passed to a registration that we can look into. */
+function inlineHandlers(file: ParsedFile, reg: RouterRegistration): Node[] {
+  const bindings = topLevelBindings(file.ast);
+  const out: Node[] = [];
+  for (const arg of reg.args) {
+    let target = unwrap(arg);
+    if (target.type === 'Identifier') target = unwrap(bindings.get(target.name) ?? target);
+    if (isFunction(target)) out.push(target);
+  }
+  return out;
+}
+
+/** `next-connect` routers: `nc().use(auth).get(list).post(create)`. */
+function nextConnectFindings(
+  ctx: ProjectContext,
+  rel: string,
+  file: ParsedFile,
+  route: string,
+  regs: RouterRegistration[],
+): RawFinding[] {
+  const findings: RawFinding[] = [];
+  // `.use(auth)` only protects what is registered after it.
+  const guardedBefore: boolean[] = [];
+  let upFront = false;
+  // `.all(requireAuth)` without a handler is middleware for every method, like `.use()`.
+  for (const reg of regs) {
+    if (
+      reg.kind === 'method' &&
+      reg.methods[0] === 'ALL' &&
+      reg.args.length > 0 &&
+      reg.args.every((arg) => registrationGuards(ctx, rel, file, arg))
+    ) {
+      reg.kind = 'use';
+      reg.methods = [];
+    }
+  }
+  const ownGuard: boolean[] = [];
+  regs.forEach((reg, i) => {
+    guardedBefore[i] = upFront;
+    ownGuard[i] = false;
+    if (reg.kind === 'use') {
+      if (reg.args.some((arg) => registrationGuards(ctx, rel, file, arg))) upFront = true;
+    } else {
+      ownGuard[i] = reg.args.some((arg) => registrationGuards(ctx, rel, file, arg));
+    }
+  });
+  const isAuthed = (i: number): boolean => Boolean(guardedBefore[i] || ownGuard[i]);
+  const authedMethods = [
+    ...new Set(regs.flatMap((reg, i) => (reg.kind === 'method' && isAuthed(i) ? reg.methods : []))),
+  ];
+  if (authedMethods.length === 0) return findings;
+
+  regs.forEach((reg, i) => {
+    if (reg.kind !== 'method' || isAuthed(i)) return;
+    const unsafe = reg.methods.filter((m) => m === 'ALL' || UNSAFE_METHODS.has(m));
+    if (unsafe.length === 0) return;
+    for (const handler of inlineHandlers(file, reg)) {
+      const mutation = findMutation(handler);
+      if (!mutation) continue;
+      // An early 401 / 403 inside the handler counts when it runs before the write.
+      if (branchGuards(ctx, rel, handler, mutation.node.start ?? 0)) continue;
+      const label = unsafe.includes('ALL') ? 'all-method' : unsafe.join('/');
+      findings.push({
+        file: rel,
+        line: lineOf(reg.node),
+        column: columnOf(reg.node),
+        message: `API route \`${route}\` checks the session for ${authedMethods.map((m) => (m === 'ALL' ? 'every method' : m)).join(', ')} but its ${label} handler writes data with ${mutation.description} without any auth check`,
+      });
+      return;
+    }
+  });
+  return findings;
+}
+
 export const apiMethodAuthGap: Rule = {
   id: 'NA014',
   name: 'api-method-auth-gap',
@@ -210,12 +307,20 @@ export const apiMethodAuthGap: Rule = {
         const route = pagesRoutePath(rel);
         if (!route || PUBLIC_ROUTE.test(route)) continue;
         const text = ctx.readText(rel);
-        if (!text || !/\bmethod\b/.test(text)) continue;
+        if (!text || !(/\bmethod\b/.test(text) || text.includes('next-connect'))) continue;
         const file = ctx.parse(rel);
         if (!file) continue;
         const endpoint = pagesApiEndpoint(file, route);
         if (!endpoint) continue;
         if (wrapperChecksAuth(ctx, rel, file, endpoint.node)) continue;
+
+        if (importsNextConnect(file)) {
+          const regs = routerRegistrations(file, endpoint.node);
+          if (regs) {
+            findings.push(...nextConnectFindings(ctx, rel, file, route, regs));
+            continue;
+          }
+        }
 
         const handler = handlerNode(file, endpoint.node);
         const branches = methodBranches(handler);
