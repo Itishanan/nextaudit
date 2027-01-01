@@ -9,6 +9,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **NA014 next-connect support** — `next-connect` routers (`nc()` / `createRouter()` chains, `const router = …`
+  bindings and later `router.post(…)` statements) are analysed like `req.method` branches. `.use(auth)` only covers
+  handlers registered after it, per-route guards (`.post(requireAuth, handler)`) and a 401/403 before the write
+  count, and a file is skipped when routes are registered conditionally or in helpers.
 - **NA014 api-method-auth-gap** — Pages Router API routes that dispatch on `req.method` (`switch`, `if`,
   `['PUT', 'PATCH'].includes(req.method)`) and authenticate some methods but have a POST / PUT / PATCH / DELETE
   branch that writes data without a session check. Auth before the dispatch, auth wrappers and local auth helpers
