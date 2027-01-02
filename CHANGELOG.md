@@ -9,6 +9,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Monorepo support** — a workspace root (npm/yarn/pnpm workspaces) is scanned app by app: every workspace
+  package with a `next` dependency or `next.config.*` becomes its own project, findings get root-relative paths and an
+  `app` field, and the pretty / JSON (`apps[]`) / markdown reports summarise each app. `next` versions are resolved per
+  app from the root lockfile (pnpm importers, nested npm installs) and only accepted if they fit the app's declared
+  range. Nested apps are not scanned twice, and a warning is printed when an app has its own config file.
 - **NA014 next-connect support** — `next-connect` routers (`nc()` / `createRouter()` chains, `const router = …`
   bindings and later `router.post(…)` statements) are analysed like `req.method` branches. `.use(auth)` only covers
   handlers registered after it, per-route guards (`.post(requireAuth, handler)`) and a 401/403 before the write

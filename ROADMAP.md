@@ -46,7 +46,7 @@ and docs. Want to help? Pick an unchecked item, open an issue saying you're on i
 - [x] Pages Router: `getServerSideProps` returning sensitive data without auth checks
 - [x] Pages Router: API route method handling (`req.method` switch) — per-method auth analysis
 - [x] Pages Router: `next-connect` / custom API wrappers support
-- [ ] Monorepo support: detect Next.js apps in workspaces (`apps/*`, `packages/*`) and report per app
+- [x] Monorepo support: detect Next.js apps in workspaces (`apps/*`, `packages/*`) and report per app
 - [ ] Monorepo: resolve `tsconfig.json` `paths` aliases beyond `@/` and `~/`
 - [ ] Performance: parallel parsing with worker threads; benchmark on a 5k-file repo
 - [ ] Performance: on-disk parse cache keyed by file hash

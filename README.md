@@ -91,6 +91,17 @@ points at an unchanged file (say, `next.config.js` missing headers because of a 
 hidden, so keep a full scan on `main`. In CI, fetch the base ref (`fetch-depth: 0`); an unknown or
 unreachable ref exits 2. Works with `--baseline`; not with `--baseline-write`.
 
+**Monorepos:** point nextaudit at the workspace root. When the root is not a Next.js app itself and declares
+workspaces (`workspaces` in `package.json`, or `packages:` in `pnpm-workspace.yaml`), every workspace directory that
+depends on `next` or has a `next.config.*` is scanned as its own app. Findings carry root-relative paths
+(`apps/web/app/actions.ts`) and an `app` field, the report ends with a per-app summary (`apps[]` in `--json`), and
+`--baseline` / `--changed-since` / SARIF work unchanged. Each app gets its own `next` version: from its
+`node_modules`, or from the root lockfile (its pnpm importer / nested npm install), as long as it fits the app's
+declared range. Notes: `ignore` globs are relative to the scanned root (`apps/legacy/**`); the root
+`nextaudit.config.json` applies to every app (per-app config files are ignored, with a warning); plain
+libraries such as `packages/ui` are not scanned; a root that is itself a Next.js app is scanned as one project.
+Use `nextaudit apps/web` to scan a single app.
+
 **Baseline:** `nextaudit --baseline-write` snapshots today's findings into `nextaudit-baseline.json`
 (commit it). Each entry has a fingerprint built from the rule, file, normalised source line and
 message, so it survives unrelated edits that only shift line numbers. Then run
