@@ -48,8 +48,12 @@ export class ProjectContext {
   private readonly authHelperCache = new Map<string, Set<string>>();
   private packageJsonCache: PackageJson | null | undefined;
 
-  constructor(root: string, config: NextAuditConfig, files?: string[]) {
+  /** Monorepo root, when this context scans one app inside a workspace (lockfiles live there). */
+  readonly workspaceRoot: string | null;
+
+  constructor(root: string, config: NextAuditConfig, files?: string[], workspaceRoot?: string) {
     this.root = resolve(root);
+    this.workspaceRoot = workspaceRoot ? resolve(workspaceRoot) : null;
     this.config = config;
     this.files = files ?? discoverFiles(this.root, config.ignore);
     this.fileSet = new Set(this.files);
@@ -97,6 +101,20 @@ export class ProjectContext {
     }
     this.parseCache.set(rel, parsed);
     return parsed;
+  }
+
+  /**
+   * Read a file from the project, falling back to the same path at the workspace root. Used for
+   * lockfiles and hoisted `node_modules`, which live at the monorepo root.
+   */
+  readTextUp(rel: string): string | null {
+    const local = this.readText(rel);
+    if (local !== null || !this.workspaceRoot) return local;
+    try {
+      return readFileSync(join(this.workspaceRoot, rel), 'utf8');
+    } catch {
+      return null;
+    }
   }
 
   get packageJson(): PackageJson | null {

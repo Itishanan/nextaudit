@@ -138,6 +138,7 @@ export function formatMarkdown(result: AuditResult, rules: RuleMeta[] = []): str
   }
 
   const meta = [`nextaudit ${VERSION}`, `${result.filesScanned} files scanned`];
+  if (result.apps) meta.push(`${result.apps.length} app${result.apps.length === 1 ? '' : 's'}`);
   if (result.suppressed > 0) meta.push(`${result.suppressed} suppressed`);
   if (result.baselined) meta.push(`${result.baselined} hidden by baseline`);
   if (result.warnings.length > 0) meta.push(`${result.warnings.length} warning(s)`);

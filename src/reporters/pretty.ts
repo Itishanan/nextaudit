@@ -1,6 +1,7 @@
 import {
   SEVERITIES,
   SEVERITY_RANK,
+  type AppSummary,
   type AuditResult,
   type Finding,
   type RuleMeta,
@@ -49,6 +50,17 @@ function severityLabel(severity: Severity, c: Colors): string {
     default:
       return c.blue(text);
   }
+}
+
+/**
+ * Per-app summaries with finding counts taken from `result.findings`, so they stay correct after
+ * `--baseline` / `--changed-since` have filtered the list.
+ */
+export function appsWithCurrentCounts(result: AuditResult): AppSummary[] {
+  return (result.apps ?? []).map((app) => ({
+    ...app,
+    findings: result.findings.filter((f) => f.app === app.path).length,
+  }));
 }
 
 export function countBySeverity(findings: Finding[]): Record<Severity, number> {
@@ -124,6 +136,17 @@ export function formatPretty(
         ` (${breakdown})` +
         c.dim(` in ${byFile.size} of ${result.filesScanned} scanned ${fileWord}`),
     );
+  }
+  if (result.apps) {
+    out.push(c.bold('  Apps'));
+    for (const app of appsWithCurrentCounts(result)) {
+      const version = app.nextVersion ? c.dim(` next@${app.nextVersion}`) : '';
+      const count =
+        app.findings === 0
+          ? c.green('no issues')
+          : c.red(`${app.findings} ${app.findings === 1 ? 'issue' : 'issues'}`);
+      out.push(`    ${app.path}${version}  ${count}`);
+    }
   }
   const meta: string[] = [];
   if (result.nextVersion) meta.push(`next@${result.nextVersion}`);

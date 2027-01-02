@@ -18,8 +18,10 @@ export interface Finding {
   ruleName: string;
   severity: Severity;
   message: string;
-  /** Project-relative POSIX path. */
+  /** Path relative to the scanned root (POSIX). */
   file: string;
+  /** Monorepo only: root-relative path of the Next.js app the finding belongs to. */
+  app?: string;
   /** 1-based line. */
   line: number;
   /** 1-based column. */
@@ -92,11 +94,22 @@ export interface AuditResult {
   suppressed: number;
   /** Findings hidden because a `--baseline` file already records them (set only with `--baseline`). */
   baselined?: number;
-  /** Detected `next` version, if any. */
+  /** Detected `next` version, if any (`null` when absent or when apps in a monorepo differ). */
   nextVersion: string | null;
+  /** Monorepo only: the Next.js apps that were scanned, one entry per app. */
+  apps?: AppSummary[];
   /** Non-fatal problems such as files that failed to parse. */
   warnings: string[];
   durationMs: number;
   /** Effective `failOn` threshold from the config. */
   failOn: Severity | 'none';
+}
+
+/** Per-app summary for monorepo scans. */
+export interface AppSummary {
+  /** Root-relative POSIX path of the app, e.g. `apps/web`. */
+  path: string;
+  filesScanned: number;
+  findings: number;
+  nextVersion: string | null;
 }

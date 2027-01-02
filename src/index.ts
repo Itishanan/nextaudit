@@ -14,10 +14,12 @@ export { formatPretty } from './reporters/pretty.js';
 export { formatJson } from './reporters/json.js';
 export { formatSarif, type SarifOptions } from './reporters/sarif.js';
 export { ProjectContext } from './project.js';
+export { findWorkspaceApps, workspacePatterns } from './workspaces.js';
 export { VERSION } from './version.js';
 export {
   SEVERITIES,
   SEVERITY_RANK,
+  type AppSummary,
   type AuditResult,
   type Finding,
   type NextAuditConfig,

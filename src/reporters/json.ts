@@ -1,6 +1,6 @@
 import type { AuditResult } from '../types.js';
 import { VERSION } from '../version.js';
-import { countBySeverity } from './pretty.js';
+import { appsWithCurrentCounts, countBySeverity } from './pretty.js';
 
 export function formatJson(result: AuditResult): string {
   return `${JSON.stringify(
@@ -9,6 +9,7 @@ export function formatJson(result: AuditResult): string {
       version: VERSION,
       root: result.root,
       nextVersion: result.nextVersion,
+      ...(result.apps ? { apps: appsWithCurrentCounts(result) } : {}),
       summary: {
         total: result.findings.length,
         ...countBySeverity(result.findings),
